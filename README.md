@@ -52,7 +52,7 @@ e a página do JC Concursos aponta um único edital de abertura. Quando a fonte 
 
 ### Provas anteriores
 
-- **JC Concursos:** link direto para o PDF da prova e do gabarito. O acervo é antigo (quase todo até 2018) e
+- **JC Concursos:** link direto para o PDF da prova e do gabarito. O acervo é antigo (quase todo de 2008 a 2015) e
   não diz de qual cidade é a prova de prefeitura, por isso aparece só entre as parecidas.
 - **PCI Concursos:** acervo maior e atual, mas o site só libera os PDFs depois de uma verificação contra
   robôs. O coletor não contorna essa verificação: o link abre a página da prova, onde você baixa os arquivos.
