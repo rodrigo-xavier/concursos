@@ -116,6 +116,14 @@ class Consolida(unittest.TestCase):
         self.assertEqual(len(de_b(titulo="Prefeitura X abre seleção de estágio", publicado_em="2026-12-20")), 2, "estágio não é concurso")
         self.assertEqual(len(de_b(cargos=["Analista"], publicado_em="2026-12-01")), 2, "abriu antes de o previsto ser noticiado")
 
+    def test_previsto_sem_cargos_conhecidos(self):
+        for manchete, vagas, restam in (("DPU: publicado regulamento para seleção de servidores", None, 2),
+                                        ("DPU: assinado contrato com banca", None, 1), ("DPU: seleção confirmada", 14, 1)):
+            with self.subTest(manchete):
+                um = consolida([], [item(previsto=True, fim=None, titulo=manchete, vagas=vagas, publicado_em="2026-12-10")], HOJE)
+                edital = item(fonte="B", url="https://b.example/1", cargos=["Defensor"], vagas=14, publicado_em="2026-12-20")
+                self.assertEqual(len(consolida(um, [edital], HOJE)), restam)
+
     def test_nova_edicao_na_mesma_pagina(self):
         antigo = consolida([], [item(inicio="2026-02-01", fim="2026-03-01")], HOJE)
         nova = item(inicio="2026-12-20", fim="2027-01-20")

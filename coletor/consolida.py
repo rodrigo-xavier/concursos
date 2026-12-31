@@ -121,6 +121,9 @@ def _edicao_anterior(r: dict, novo: dict) -> bool:
     return bool(fim and inicio) and inicio - fim > NOVA_EDICAO
 
 
+_EDITAL_PROXIMO = re.compile(r"\bbanca|organizadora contratada|contrato|iminente|pode sair|em breve", re.I)
+
+
 def _ja_abriu(previsto: dict, do_orgao: list[dict]) -> bool:
     """Outra fonte publicou o edital depois da última notícia do previsto, que ficou desatualizado."""
     palavras = lambda r: {p for p in chave(" ".join(r.get("cargos") or [])).split() if len(p) > 4}
@@ -131,7 +134,11 @@ def _ja_abriu(previsto: dict, do_orgao: list[dict]) -> bool:
         if (estagio(r) != estagio(previsto) or not _mesmo_lugar(previsto, r)
                 or (r.get("publicado_em") or r["visto_em"]) <= previsto["publicado_em"]):
             continue
-        if not palavras(previsto) or not palavras(r) or palavras(previsto) & palavras(r):
+        if palavras(previsto) and palavras(r):
+            if palavras(previsto) & palavras(r):
+                return True
+        # Sem os cargos para comparar, só vale se o edital do previsto estava mesmo para sair.
+        elif previsto.get("vagas") and previsto["vagas"] == r.get("vagas") or _EDITAL_PROXIMO.search(previsto["titulo"]):
             return True
     return False
 
