@@ -196,11 +196,11 @@ function aviso(r) {
     r.salario_max != null ? `até ${dinheiro(r.salario_max)}` : null,
     r.fim ? `inscrições até ${dataBR(r.fim)}` : null,
   ].filter(Boolean).join(" · ");
-  const abrir = link(r.url, r.orgao) ?? el("span", {}, r.orgao);
+  const abrir = link(r.url, r.titulo) ?? el("span", {}, r.titulo);
   const ler = () => marcaLidas([r.id]);
   abrir.addEventListener("click", ler);
   abrir.addEventListener("auxclick", (e) => { if (e.button === 1) ler(); });
-  const remover = el("button", { type: "button", class: "remover", "aria-label": `Marcar como lida: ${r.orgao}`, title: "Marcar como lida" }, "✓");
+  const remover = el("button", { type: "button", class: "remover", "aria-label": `Marcar como lida: ${r.titulo}`, title: "Marcar como lida" }, "✓");
   remover.addEventListener("click", ler);
   return el("li", {}, el("div", {}, abrir, el("p", {}, detalhes), el("time", { datetime: dataDeNovidade(r) }, dataBR(dataDeNovidade(r)))), remover);
 }

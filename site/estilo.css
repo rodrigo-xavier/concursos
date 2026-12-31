@@ -38,7 +38,7 @@ h1 { font-size: 1.3rem; line-height: 1.25; letter-spacing: -.01em; }
 .painel-vazio { padding: 20px 16px; color: var(--suave); }
 .painel li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--linha); }
 .painel li:last-child { border-bottom: 0; }
-.painel li a { font-weight: 600; }
+.painel li a { font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .painel li p, .painel time { font-size: .85rem; color: var(--suave); }
 .discreto { border: 0; background: none; color: var(--marca); cursor: pointer; font-size: .85rem; text-decoration: underline; padding: 4px; }
 .remover { flex: none; width: 36px; height: 36px; border: 1px solid var(--linha); border-radius: 50%; background: none; color: var(--marca); cursor: pointer; }
