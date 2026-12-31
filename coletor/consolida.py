@@ -19,9 +19,9 @@ CAMPOS = (
     "vagas", "cadastro_reserva", "salario_min", "salario_max", "taxa_min", "taxa_max",
     "idade_min", "idade_max", "idade_parcial",
     "premio", "moeda", "previsto", "inicio", "fim", "url", "edital", "suspenso", "fontes",
-    "publicado_em", "visto_em", "listado_ate",
+    "publicado_em", "visto_em", "listado_ate", "provas",
 )
-_CONTROLE = {"id", "fontes", "visto_em", "listado_ate", "publicado_em", "url", "suspenso", "previsto", "idade_parcial"}
+_CONTROLE = {"id", "fontes", "visto_em", "listado_ate", "publicado_em", "url", "suspenso", "previsto", "idade_parcial", "provas"}
 
 
 def identidade(r: dict, url: str) -> str:
@@ -233,7 +233,8 @@ def consolida(antigos: list[dict], coletados: list[dict], hoje: date) -> list[di
         fonte = {"nome": novo["fonte"], "url": novo["url"]}
         if novo.get("previsto"):
             r = {c: novo.get(c) for c in CAMPOS}
-            r.update(id=novo_id(novo, " previsto"), fontes=[fonte], visto_em=anterior.get("visto_em") or hoje.isoformat())
+            r.update(id=novo_id(novo, " previsto"), fontes=[fonte], visto_em=anterior.get("visto_em") or hoje.isoformat(),
+                     provas=anterior.get("provas"))
             previstos[novo["url"]] = r
             continue
         achados = base.procura(novo)

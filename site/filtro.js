@@ -57,6 +57,14 @@ export function completa(filtro) {
   return saida;
 }
 
+const CARGO_VAGO = /^(tecnico|analista|assistente|auxiliar|agente|oficial|especialista|operador)?$/;
+// "Motorista (S.E.R.M.), Zona Rural" → "motorista": o que se digitaria para achar provas do cargo.
+export function termoDeBusca(cargo) {
+  const nome = normaliza(cargo).replace(/\([^)]*\)/g, " ").split(/,|;|:|\/|\s[-–]\s/)[0];
+  const termo = (nome.match(/[a-z0-9]+/g) ?? []).slice(0, 6).join(" ");
+  return CARGO_VAGO.test(termo) ? "" : termo;
+}
+
 const contemPalavras = (texto, busca) => {
   const alvo = normaliza(texto);
   return normaliza(busca).split(/\s+/).filter(Boolean).every((p) => alvo.includes(p));

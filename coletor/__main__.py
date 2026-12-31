@@ -1,6 +1,6 @@
 """Executa as fontes, consolida com a base publicada e grava site/dados/concursos.json.
 
-Uso: python -m coletor [--fontes pci,pncp] [--saida concursos.json] [--memoria lidos.json] [--maximo 800]
+Uso: python -m coletor [--fontes pci,pncp] [--saida concursos.json] [--memoria lidos.json] [--maximo 800] [--provas 1500]
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import provas
 from .consolida import compacta, consolida
 from .contexto import Contexto
 from .fontes import FONTES
@@ -47,6 +48,7 @@ def main() -> int:
     opcoes.add_argument("--saida", type=Path, default=RAIZ / "site" / "dados" / "concursos.json")
     opcoes.add_argument("--memoria", type=Path, default=RAIZ / "coletor" / "memoria.json")
     opcoes.add_argument("--maximo", type=int, default=800, help="páginas de detalhe por fonte em cada execução")
+    opcoes.add_argument("--provas", type=float, default=1500, help="segundos para buscar provas anteriores em cada execução")
     args = opcoes.parse_args()
 
     agora = datetime.now(timezone.utc).replace(microsecond=0)
@@ -80,6 +82,11 @@ def main() -> int:
         return 1
 
     concursos = consolida(anterior.get("concursos", []), coletados, hoje)
+    try:
+        provas.atualiza(concursos, args.saida.parent / "provas", hoje, args.provas)
+    except Exception as erro:  # as provas são um extra: não impedem a publicação dos concursos
+        traceback.print_exc()
+        print(f"::warning title=Provas anteriores::{type(erro).__name__}: {erro}")
     fontes = [situacoes[f.NOME] for f in FONTES.values() if f.NOME in situacoes]
     for fonte in fontes:
         fonte["itens"] = sum(any(f["nome"] == fonte["nome"] for f in c["fontes"]) for c in concursos)

@@ -30,6 +30,9 @@ dia (6h17, 12h17 e 18h17, horário de Brasília; o GitHub pode atrasar alguns mi
 - **Previstos:** concursos anunciados ou autorizados, ainda sem edital, com a manchete e a data da última
   notícia. Saem da lista depois de um ano sem notícia. Quando o edital é publicado, o concurso gera uma
   notificação nova. Para não vê-los, desmarque "Previstas" no filtro.
+- **Provas e gabaritos anteriores:** botão recolhido em cada concurso público. Mostra provas do mesmo órgão,
+  com os cargos do concurso primeiro, e provas parecidas (mesmo cargo em outros órgãos, de preferência no
+  mesmo estado).
 
 ## De onde vêm os dados
 
@@ -47,11 +50,23 @@ não baixa de novo o que já leu. A idade também é procurada no edital em PDF,
 e a página do JC Concursos aponta um único edital de abertura. Quando a fonte não informa um campo (a taxa, por exemplo), o site mostra
 "não informado". O mesmo concurso encontrado em mais de uma fonte aparece uma vez só.
 
+### Provas anteriores
+
+- **JC Concursos:** link direto para o PDF da prova e do gabarito. O acervo é antigo (quase todo até 2018) e
+  não diz de qual cidade é a prova de prefeitura, por isso aparece só entre as parecidas.
+- **PCI Concursos:** acervo maior e atual, mas o site só libera os PDFs depois de uma verificação contra
+  robôs. O coletor não contorna essa verificação: o link abre a página da prova, onde você baixa os arquivos.
+
+A busca é feita aos poucos, por até 25 minutos em cada atualização: primeiro os concursos abertos, depois os
+previstos e por fim os encerrados. O índice do JC fica em `coletor/acervo_jc.json` e só muda quando você
+roda `python -m coletor.provas` (cerca de 10 minutos).
+
 Os dados são extraídos automaticamente e podem conter erros: confira sempre o edital oficial.
 
 ## Estrutura
 
-- `coletor/`: programa em Python que lê as fontes e grava `site/dados/concursos.json`.
+- `coletor/`: programa em Python que lê as fontes e grava `site/dados/concursos.json` e as
+  provas de cada concurso em `site/dados/provas/`.
   Cada fonte é um arquivo em `coletor/fontes/`.
 - `site/`: a página (HTML, CSS e JavaScript, sem dependências).
 - `testes/`: testes do coletor e das regras de filtro.

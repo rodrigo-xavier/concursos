@@ -1,6 +1,6 @@
 import {
   UFS, NIVEIS, FILTRO_PADRAO, hojeEmBrasilia, diasEntre, situacao, completa, combina, ordena, novidades,
-  dataDeNovidade,
+  dataDeNovidade, termoDeBusca,
 } from "./filtro.js";
 
 const POR_PAGINA = 40;
@@ -139,6 +139,62 @@ function dado(rotulo, valor, extra = false) {
   return el("div", { class: [valor == null && "ausente", extra && "extra"].filter(Boolean).join(" ") || null }, el("dt", {}, rotulo), el("dd", {}, valor ?? "não informado"));
 }
 
+// ---------------------------------------------------------------------- provas
+
+const PCI_PROVAS = "https://www.pciconcursos.com.br/provas/";
+
+function linhaDeProva(p) {
+  const abrir = p.prova
+    ? [link(p.prova, "Prova (PDF)"), link(p.gabarito, "Gabarito (PDF)")]
+    : [link(p.pagina, "Abrir prova e gabarito")];
+  return el("li", {}, el("strong", {}, p.cargo), el("span", { class: "suave" }, [p.orgao, p.ano, p.banca].filter(Boolean).join(" · ")),
+    el("span", { class: "abrir" }, ...abrir.filter(Boolean)));
+}
+
+function conteudoDasProvas(r, achado) {
+  const grupo = (titulo, provas) => (provas.length ? [el("h4", {}, titulo), el("ul", {}, ...provas.map(linhaDeProva))] : []);
+  const { orgao, parecidas, busca } = achado ?? { orgao: [], parecidas: [] };
+  const buscas = [...new Set((r.cargos ?? []).map(termoDeBusca))].filter(Boolean).slice(0, 4);
+  const nos = [...grupo("Deste órgão", orgao)];
+  const todas = busca && link(busca, "Ver todas as provas deste órgão no PCI Concursos");
+  if (todas) nos.push(el("p", {}, todas));
+  nos.push(...grupo("Provas parecidas", parecidas));
+  if (!achado) {
+    nos.push(el("p", { class: "suave" }, r.provas === 0 ? "Não encontramos provas deste órgão nem parecidas."
+      : "Ainda não procuramos provas para este concurso. Isso é feito aos poucos, a cada atualização."));
+  }
+  if (buscas.length) {
+    nos.push(el("p", {}, "Buscar no PCI Concursos por cargo: ", ...buscas.flatMap((b, i) => [i ? ", " : "", link(PCI_PROVAS + b.replaceAll(" ", "-"), b)])));
+  }
+  if ([...orgao, ...parecidas].some((p) => !p.prova)) {
+    nos.push(el("p", { class: "suave" }, "No PCI Concursos, os PDFs da prova e do gabarito são liberados na página da prova, depois de uma verificação contra robôs."));
+  }
+  return nos;
+}
+
+function provasAnteriores(r) {
+  const corpo = el("div", {});
+  const caixa = el("details", { class: "provas" },
+    el("summary", {}, `Provas e gabaritos anteriores${r.provas ? ` (${r.provas})` : ""}`), corpo);
+  let pedido = false;
+  caixa.addEventListener("toggle", async () => {
+    if (!caixa.open || pedido) return;
+    pedido = true;
+    if (!r.provas) { corpo.replaceChildren(...conteudoDasProvas(r, null)); return; }
+    corpo.replaceChildren(el("p", { class: "suave" }, "Carregando…"));
+    try {
+      const resposta = await fetch(`dados/provas/${encodeURIComponent(r.id)}.json`);
+      if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+      corpo.replaceChildren(...conteudoDasProvas(r, await resposta.json()));
+    } catch (erro) {
+      console.error(erro);
+      pedido = false; // abrir de novo tenta outra vez
+      corpo.replaceChildren(el("p", { class: "suave" }, "Não foi possível carregar as provas. Feche e abra para tentar de novo."));
+    }
+  });
+  return caixa;
+}
+
 function cartao(r) {
   const publico = r.tipo === "publico";
   const lugar = r.ufs?.length ? r.ufs.map((u) => (u === "BR" ? "Nacional" : u)).join(", ") : r.tipo === "internacional" ? "Internacional" : null;
@@ -173,7 +229,7 @@ function cartao(r) {
       el("h3", {}, r.orgao),
       r.titulo !== r.orgao ? el("p", { class: "titulo" }, r.titulo) : null,
       cargos ? el("p", { class: "cargos" }, cargos) : null,
-      dados, links));
+      dados, links, publico ? provasAnteriores(r) : null));
 }
 
 function desenha() {

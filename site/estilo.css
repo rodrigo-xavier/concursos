@@ -106,6 +106,18 @@ h3 { font-size: 1.1rem; line-height: 1.3; }
 .links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; font-size: .9rem; }
 .links .principal { font-weight: 600; }
 
+.provas { margin-top: 12px; }
+.provas summary { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--linha); border-radius: 6px; font-size: .9rem; font-weight: 600; color: var(--marca); cursor: pointer; list-style: none; }
+.provas summary::-webkit-details-marker { display: none; }
+.provas summary::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); flex: none; }
+.provas[open] summary::before { transform: rotate(45deg) translate(-1px, -1px); }
+.provas summary:hover, .provas[open] summary { background: var(--marca-clara); }
+.provas h4 { margin: 14px 0 4px; font-size: .9rem; }
+.provas p { margin: 10px 0 0; font-size: .85rem; }
+.provas ul { margin: 0; padding: 0; list-style: none; }
+.provas li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 0; border-bottom: 1px solid var(--linha); font-size: .88rem; overflow-wrap: anywhere; }
+.provas .abrir { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-left: auto; }
+
 .grade { grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); }
 .grade .cartao { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
 .grade .prazo { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 9px 16px; }
@@ -115,6 +127,9 @@ h3 { font-size: 1.1rem; line-height: 1.3; }
 .grade .cargos { font-size: .85rem; -webkit-line-clamp: 2; }
 .grade .dados { grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .grade .dados dd { font-size: .88rem; }
+.grade:has(.provas[open]) { align-items: start; } /* abrir um cartão não estica os vizinhos */
+.grade .provas .abrir { margin-left: 0; }
+.grade .provas li { flex-direction: column; }
 .grade .links { flex-direction: column; margin-top: auto; padding-top: 12px; font-size: .85rem; }
 
 .vazio { padding: 40px 20px; text-align: center; color: var(--suave); }
@@ -122,6 +137,7 @@ h3 { font-size: 1.1rem; line-height: 1.3; }
 .rodape { padding-block: 24px 40px; border-top: 1px solid var(--linha); color: var(--suave); font-size: .85rem; display: grid; gap: 6px; }
 
 @media (max-width: 820px) {
+  .provas .abrir { margin-left: 0; width: 100%; }
   .pagina { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 16px; }
   .so-celular { display: block; }
   .filtros { display: none; }

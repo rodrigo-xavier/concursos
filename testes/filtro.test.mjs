@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { completa, combina, novidades, situacao, ordena, hojeEmBrasilia } from "../site/filtro.js";
+import { termoDeBusca, completa, combina, novidades, situacao, ordena, hojeEmBrasilia } from "../site/filtro.js";
 
 const HOJE = "2026-12-31";
 const base = {
@@ -20,6 +20,13 @@ test("situação das inscrições", () => {
   assert.equal(situacao(r({ suspenso: "Suspenso" }), HOJE), "encerrado");
   assert.equal(situacao(r({ fim: null, listado_ate: HOJE }), HOJE), "aberto");
   assert.equal(situacao(r({ fim: null, listado_ate: "2026-12-20" }), HOJE), "encerrado");
+});
+
+test("termo de busca de provas", () => {
+  assert.equal(termoDeBusca("Motorista (S.E.R.M.), Zona Rural"), "motorista");
+  assert.equal(termoDeBusca("Agente Comunitário de Saúde - Área 2"), "agente comunitario de saude");
+  assert.equal(termoDeBusca("(CR)"), "");
+  assert.equal(termoDeBusca("Técnico"), "", "não diz a área");
 });
 
 test("previstos", () => {
