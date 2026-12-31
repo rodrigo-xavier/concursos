@@ -1,0 +1,297 @@
+import {
+  UFS, NIVEIS, FILTRO_PADRAO, hojeEmBrasilia, diasEntre, situacao, completa, combina, ordena, novidades,
+  dataDeNovidade,
+} from "./filtro.js";
+
+const POR_PAGINA = 40;
+const CHAVE_FILTRO = "radar-concursos.filtro";
+const CHAVE_LIDAS = "radar-concursos.lidas";
+
+const $ = (id) => document.getElementById(id);
+const form = $("filtros");
+const hoje = hojeEmBrasilia();
+
+let registros = [];
+let visiveis = POR_PAGINA;
+let filtrados = [];
+
+// ---------------------------------------------------------------- armazenamento
+
+function le(chave) {
+  try { return JSON.parse(localStorage.getItem(chave)); } catch { return null; }
+}
+function grava(chave, valor) {
+  try { localStorage.setItem(chave, JSON.stringify(valor)); return true; } catch { return false; }
+}
+const filtroSalvo = () => { const f = le(CHAVE_FILTRO); return f && completa(f); };
+const lidas = () => { const l = le(CHAVE_LIDAS); return new Set(Array.isArray(l) ? l : []); };
+
+// ------------------------------------------------------------------- utilidades
+
+function el(tag, props = {}, ...filhos) {
+  const no = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null) continue;
+    if (k === "class") no.className = v; else no.setAttribute(k, v);
+  }
+  no.append(...filhos.filter((f) => f != null));
+  return no;
+}
+// Os endereços vêm de sites de terceiros: só http(s) vira link.
+const linkSeguro = (url) => (/^https?:\/\//i.test(url ?? "") ? url : null);
+function link(url, texto, classe) {
+  const href = linkSeguro(url);
+  return href && el("a", { href, target: "_blank", rel: "noopener noreferrer", class: classe }, texto);
+}
+const dominio = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const dataBR = (iso) => iso?.split("-").reverse().join("/");
+const inteiro = new Intl.NumberFormat("pt-BR");
+function dinheiro(valor, moeda = "BRL") {
+  try {
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: moeda, maximumFractionDigits: valor % 1 ? 2 : 0 }).format(valor);
+  } catch { return `${moeda} ${inteiro.format(valor)}`; }
+}
+function faixa(min, max) {
+  if (min == null && max == null) return null;
+  if (min != null && max != null && min !== max) return `${dinheiro(min)} a ${dinheiro(max)}`;
+  return min == null ? `até ${dinheiro(max)}` : dinheiro(min);
+}
+
+// ------------------------------------------------------------------- formulário
+
+function montaFichas(alvo, nome, opcoes, rotulo) {
+  for (const [valor, titulo] of Object.entries(opcoes)) {
+    $(alvo).append(el("label", { class: "ficha", title: titulo },
+      el("input", { type: "checkbox", name: nome, value: valor, "aria-label": titulo }),
+      el("span", {}, rotulo(valor, titulo))));
+  }
+}
+
+function leFormulario() {
+  const f = {};
+  for (const [campo, padrao] of Object.entries(FILTRO_PADRAO)) {
+    const campos = [...form.querySelectorAll(`[name="${campo}"]`)];
+    if (Array.isArray(padrao)) f[campo] = campos.filter((c) => c.checked).map((c) => c.value);
+    else if (typeof padrao === "boolean") f[campo] = campos[0].checked;
+    else f[campo] = campos[0].value;
+  }
+  return f;
+}
+
+function preencheFormulario(f) {
+  for (const [campo, padrao] of Object.entries(FILTRO_PADRAO)) {
+    for (const c of form.querySelectorAll(`[name="${campo}"]`)) {
+      if (Array.isArray(padrao)) c.checked = f[campo].includes(c.value);
+      else if (typeof padrao === "boolean") c.checked = f[campo];
+      else c.value = f[campo];
+    }
+  }
+}
+
+function mostraEstadoDoFiltro(atual) {
+  const salvo = filtroSalvo();
+  const igual = salvo && JSON.stringify(salvo) === JSON.stringify(atual);
+  $("salvar").disabled = Boolean(igual);
+  $("estado-filtro").textContent = igual ? "Este é o seu filtro salvo. As notificações seguem ele."
+    : salvo ? "Alterações ainda não salvas. As notificações seguem o filtro anterior."
+    : "Salve o filtro para receber notificações de novidades.";
+}
+
+// -------------------------------------------------------------------- resultados
+
+function blocoPrazo(r) {
+  const s = situacao(r, hoje);
+  let destaque, legenda, tom = "";
+  if (r.suspenso) {
+    [destaque, legenda] = [r.suspenso, "confira o motivo na fonte"];
+    tom = "apagado";
+  } else if (s === "encerrado") {
+    [destaque, legenda] = ["Encerrado", r.fim ? `em ${dataBR(r.fim)}` : "saiu da listagem"];
+    tom = "apagado";
+  } else if (s === "futuro") {
+    [destaque, legenda] = [`Abre ${dataBR(r.inicio).slice(0, 5)}`, r.fim ? `até ${dataBR(r.fim)}` : ""];
+    tom = "futuro";
+  } else if (!r.fim) {
+    [destaque, legenda] = ["Aberto", "prazo não informado"];
+  } else {
+    const dias = diasEntre(hoje, r.fim);
+    destaque = dias === 0 ? "Último dia" : dias === 1 ? "1 dia" : `${dias} dias`;
+    legenda = `até ${dataBR(r.fim)}`;
+    if (dias <= 5) tom = "urgente";
+  }
+  return el("div", { class: `prazo ${tom}` }, el("strong", {}, destaque), el("span", {}, legenda));
+}
+
+function dado(rotulo, valor) {
+  return el("div", { class: valor == null ? "ausente" : null }, el("dt", {}, rotulo), el("dd", {}, valor ?? "não informado"));
+}
+
+function cartao(r) {
+  const publico = r.tipo === "publico";
+  const lugar = r.ufs?.length ? r.ufs.map((u) => (u === "BR" ? "Nacional" : u)).join(", ") : r.tipo === "internacional" ? "Internacional" : null;
+  const vagas = r.vagas != null ? inteiro.format(r.vagas) + (r.cadastro_reserva ? " + CR" : "") : r.cadastro_reserva ? "Cadastro reserva" : null;
+  const taxa = r.taxa_max === 0 ? "Gratuita" : faixa(r.taxa_min, r.taxa_max);
+
+  const dados = el("dl", { class: "dados" });
+  if (publico) {
+    dados.append(
+      dado("Vagas", vagas),
+      dado("Salário", faixa(r.salario_min, r.salario_max)),
+      dado("Escolaridade", r.escolaridade?.length ? r.escolaridade.map((n) => NIVEIS[n] ?? n).join(", ") : null),
+    );
+  } else {
+    dados.append(dado(r.tipo === "premio_br" ? "Prêmio total estimado" : "Prêmio de até", r.premio != null ? dinheiro(r.premio, r.moeda ?? "BRL") : null));
+  }
+  dados.append(dado("Inscrição", taxa), dado("Início", dataBR(r.inicio)), dado("Fim", dataBR(r.fim)));
+
+  const links = el("p", { class: "links" });
+  links.append(link(r.url, `Ver concurso em ${dominio(r.url)}`, "principal") ?? "");
+  if (r.edital && r.edital !== r.url) links.append(link(r.edital, `Site da inscrição: ${dominio(r.edital)}`) ?? "");
+  for (const f of r.fontes ?? []) if (f.url !== r.url) links.append(link(f.url, `Também em ${f.nome}`) ?? "");
+
+  const cargos = r.cargos?.length ? r.cargos.join(", ") : null;
+  return el("li", { class: "cartao" },
+    blocoPrazo(r),
+    el("div", { class: "corpo" },
+      el("p", { class: "lugar" }, [lugar, r.municipio].filter(Boolean).join(" · ")),
+      el("h3", {}, r.orgao),
+      r.titulo !== r.orgao ? el("p", { class: "titulo" }, r.titulo) : null,
+      cargos ? el("p", { class: "cargos" }, cargos) : null,
+      dados, links));
+}
+
+function desenha() {
+  const lista = $("resultados");
+  lista.replaceChildren(...filtrados.slice(0, visiveis).map(cartao));
+  $("mais").hidden = filtrados.length <= visiveis;
+  $("total").textContent = filtrados.length === 1 ? "1 concurso encontrado" : `${inteiro.format(filtrados.length)} concursos encontrados`;
+  $("vazio").hidden = filtrados.length > 0;
+  $("vazio").textContent = registros.length ? "Nenhum concurso atende a este filtro. Tente ampliar os estados, o prazo ou os valores."
+    : "Ainda não há dados publicados. A primeira coleta automática preenche esta página.";
+}
+
+function aplica() {
+  const f = leFormulario();
+  visiveis = POR_PAGINA;
+  filtrados = ordena(registros.filter((r) => combina(r, f, hoje)), $("ordem").value);
+  mostraEstadoDoFiltro(f);
+  desenha();
+}
+
+// ------------------------------------------------------------------ notificações
+
+function marcaLidas(ids) {
+  const conhecidos = new Set(registros.map((r) => r.id));
+  // Descarta ids que já saíram da base, para a lista não crescer para sempre.
+  const todas = [...lidas(), ...ids].filter((id) => conhecidos.has(id));
+  grava(CHAVE_LIDAS, [...new Set(todas)]);
+  desenhaAvisos();
+}
+
+function aviso(r) {
+  const detalhes = [
+    r.ufs?.map((u) => (u === "BR" ? "Nacional" : u)).join(", "),
+    r.vagas != null ? `${inteiro.format(r.vagas)} ${r.vagas === 1 ? "vaga" : "vagas"}` : null,
+    r.premio != null ? `prêmio ${dinheiro(r.premio, r.moeda ?? "BRL")}` : null,
+    r.salario_max != null ? `até ${dinheiro(r.salario_max)}` : null,
+    r.fim ? `inscrições até ${dataBR(r.fim)}` : null,
+  ].filter(Boolean).join(" · ");
+  const abrir = link(r.url, r.orgao) ?? el("span", {}, r.orgao);
+  const ler = () => marcaLidas([r.id]);
+  abrir.addEventListener("click", ler);
+  abrir.addEventListener("auxclick", (e) => { if (e.button === 1) ler(); });
+  const remover = el("button", { type: "button", class: "remover", "aria-label": `Marcar como lida: ${r.orgao}`, title: "Marcar como lida" }, "✓");
+  remover.addEventListener("click", ler);
+  return el("li", {}, el("div", {}, abrir, el("p", {}, detalhes), el("time", { datetime: dataDeNovidade(r) }, dataBR(dataDeNovidade(r)))), remover);
+}
+
+function desenhaAvisos() {
+  const salvo = filtroSalvo();
+  const novos = novidades(registros, salvo, lidas(), hoje);
+  const foco = $("lista-avisos").contains(document.activeElement);
+  $("contador").hidden = novos.length === 0;
+  $("contador").textContent = novos.length > 99 ? "99+" : novos.length;
+  $("sino").setAttribute("aria-label", novos.length ? `Notificações: ${novos.length} não lidas` : "Notificações");
+  $("ler-todas").hidden = novos.length === 0;
+  $("painel-vazio").hidden = novos.length > 0;
+  $("painel-vazio").textContent = salvo ? "Nenhuma novidade não lida. Concursos novos que atendam ao seu filtro aparecem aqui."
+    : "Escolha os filtros que interessam e use “Salvar filtro”. Os concursos novos que combinarem aparecem aqui.";
+  $("lista-avisos").replaceChildren(...novos.slice(0, 100).map(aviso));
+  if (foco) ($("lista-avisos").querySelector(".remover") ?? $("sino")).focus();
+  $("ler-todas").onclick = () => { marcaLidas(novos.map((r) => r.id)); $("sino").focus(); };
+}
+
+function alternaPainel(abrir) {
+  $("painel").hidden = !abrir;
+  $("sino").setAttribute("aria-expanded", String(abrir));
+}
+
+// ----------------------------------------------------------------------- início
+
+function ligaEventos() {
+  form.addEventListener("submit", (e) => e.preventDefault());
+  let espera;
+  form.addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(aplica, 120); });
+  $("ordem").addEventListener("change", aplica);
+  $("mais").addEventListener("click", () => { visiveis += POR_PAGINA; desenha(); });
+  $("salvar").addEventListener("click", () => {
+    const f = leFormulario();
+    if (!grava(CHAVE_FILTRO, f)) {
+      $("estado-filtro").textContent = "O navegador não permitiu salvar (modo privado ou armazenamento bloqueado).";
+      return;
+    }
+    mostraEstadoDoFiltro(f);
+    desenhaAvisos();
+  });
+  $("limpar").addEventListener("click", () => { preencheFormulario(completa(null)); aplica(); });
+  $("abrir-filtros").addEventListener("click", (e) => {
+    const aberto = form.classList.toggle("aberto");
+    e.currentTarget.setAttribute("aria-expanded", String(aberto));
+  });
+  $("sino").addEventListener("click", () => alternaPainel($("painel").hidden));
+  document.addEventListener("click", (e) => {
+    if (!$("painel").hidden && !e.composedPath().includes(document.querySelector(".avisos"))) alternaPainel(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("painel").hidden) { alternaPainel(false); $("sino").focus(); }
+  });
+  // Outra aba do site salvou um filtro ou leu uma notificação.
+  addEventListener("storage", (e) => {
+    if (e.key === CHAVE_FILTRO || e.key === CHAVE_LIDAS || e.key === null) { mostraEstadoDoFiltro(leFormulario()); desenhaAvisos(); }
+  });
+}
+
+function mostraFontes(dados) {
+  const quando = new Date(dados.atualizado_em);
+  $("atualizacao").textContent = isNaN(quando) ? "Aguardando a primeira coleta"
+    : `Atualizado em ${quando.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" })} (horário de Brasília)`;
+  for (const f of dados.fontes ?? []) {
+    const nome = link(f.site, f.nome) ?? f.nome;
+    $("fontes").append(el("li", {}, nome, f.ok ? `: ${inteiro.format(f.itens)} concursos`
+      : `: ${inteiro.format(f.itens)} concursos; falhou na última coleta${f.ultimo_sucesso ? `, dados de ${dataBR(f.ultimo_sucesso.slice(0, 10))}` : ""}`));
+  }
+}
+
+async function inicia() {
+  montaFichas("ufs", "ufs", UFS, (v, t) => (v === "BR" ? t : v));
+  montaFichas("niveis", "niveis", NIVEIS, (_, t) => t);
+  preencheFormulario(filtroSalvo() ?? completa(null));
+  ligaEventos();
+  try {
+    const resposta = await fetch("dados/concursos.json", { cache: "no-cache" });
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const dados = await resposta.json();
+    registros = dados.concursos;
+    mostraFontes(dados);
+  } catch (erro) {
+    console.error(erro);
+    $("atualizacao").textContent = "Falha ao carregar os dados";
+    $("vazio").hidden = false;
+    $("vazio").textContent = "Não foi possível carregar os concursos. Recarregue a página para tentar de novo.";
+    return;
+  }
+  aplica();
+  desenhaAvisos();
+}
+
+inicia();

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Concursos públicos do Brasil e concursos com prêmio, com filtros salvos no navegador e avisos de novidades.">
+<meta name="color-scheme" content="light dark">
+<title>Radar de Concursos</title>
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="estilo.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="topo">
+  <div class="topo-dentro">
+    <div>
+      <h1>Radar de Concursos</h1>
+      <p id="atualizacao" class="suave">Carregando dados…</p>
+    </div>
+    <div class="avisos">
+      <button id="sino" class="sino" type="button" aria-expanded="false" aria-controls="painel" aria-label="Notificações">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
+        <span id="contador" class="contador" hidden></span>
+      </button>
+      <section id="painel" class="painel" aria-label="Notificações" hidden>
+        <div class="painel-topo">
+          <h2>Novidades do seu filtro</h2>
+          <button id="ler-todas" class="discreto" type="button" hidden>Marcar todas como lidas</button>
+        </div>
+        <p id="painel-vazio" class="painel-vazio" hidden></p>
+        <ul id="lista-avisos"></ul>
+      </section>
+    </div>
+  </div>
+</header>
+
+<div class="pagina">
+  <button id="abrir-filtros" class="secundario so-celular" type="button" aria-expanded="false" aria-controls="filtros">Filtros</button>
+
+  <form id="filtros" class="filtros" autocomplete="off">
+    <div class="filtros-acoes">
+      <button id="salvar" class="primario" type="button">Salvar filtro</button>
+      <button id="limpar" class="secundario" type="button">Limpar</button>
+      <p id="estado-filtro" class="suave" role="status"></p>
+    </div>
+
+    <fieldset>
+      <legend>Tipo</legend>
+      <label class="linha"><input type="checkbox" name="tipos" value="publico"> Concurso público (Brasil)</label>
+      <label class="linha"><input type="checkbox" name="tipos" value="premio_br"> Concurso com prêmio (Brasil)</label>
+      <label class="linha"><input type="checkbox" name="tipos" value="internacional"> Internacional com prêmio</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Situação das inscrições</legend>
+      <label class="linha"><input type="checkbox" name="situacoes" value="aberto"> Abertas</label>
+      <label class="linha"><input type="checkbox" name="situacoes" value="futuro"> Ainda vão abrir</label>
+      <label class="linha"><input type="checkbox" name="situacoes" value="encerrado"> Encerradas (último ano)</label>
+    </fieldset>
+
+    <label class="campo">Órgão <input type="search" name="orgao" placeholder="Ex.: prefeitura, tribunal"></label>
+    <label class="campo">Cargo <input type="search" name="cargo" placeholder="Ex.: analista, professor"></label>
+
+    <fieldset>
+      <legend>Estado</legend>
+      <div id="ufs" class="fichas"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Escolaridade</legend>
+      <div id="niveis" class="fichas"></div>
+    </fieldset>
+
+    <div class="par">
+      <label class="campo">Salário mínimo (R$) <input type="number" name="salarioMin" min="0" step="100" inputmode="numeric"></label>
+      <label class="campo">Taxa máxima (R$) <input type="number" name="taxaMax" min="0" step="5" inputmode="numeric"></label>
+    </div>
+    <label class="campo">Mínimo de vagas <input type="number" name="vagasMin" min="0" step="1" inputmode="numeric"></label>
+
+    <fieldset>
+      <legend>Início das inscrições</legend>
+      <div class="par">
+        <label class="campo">De <input type="date" name="inicioDe"></label>
+        <label class="campo">Até <input type="date" name="inicioAte"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Fim das inscrições</legend>
+      <div class="par">
+        <label class="campo">De <input type="date" name="fimDe"></label>
+        <label class="campo">Até <input type="date" name="fimAte"></label>
+      </div>
+    </fieldset>
+
+    <label class="linha"><input type="checkbox" name="semDado"> Mostrar também quando a informação filtrada não foi divulgada na fonte</label>
+  </form>
+
+  <main>
+    <div class="barra">
+      <p id="total" role="status"></p>
+      <label class="ordem">Ordenar por
+        <select id="ordem">
+          <option value="recentes">Mais recentes</option>
+          <option value="prazo">Prazo mais próximo</option>
+          <option value="salario">Maior salário</option>
+          <option value="vagas">Mais vagas</option>
+        </select>
+      </label>
+    </div>
+    <ol id="resultados" class="resultados"></ol>
+    <p id="vazio" class="vazio" hidden></p>
+    <button id="mais" class="secundario" type="button" hidden>Mostrar mais</button>
+  </main>
+</div>
+
+<footer class="rodape">
+  <p>Dados reunidos automaticamente de fontes públicas e sujeitos a erro. Confira sempre o edital oficial antes de se inscrever.</p>
+  <p>Seus filtros e notificações lidas ficam somente neste navegador.</p>
+  <ul id="fontes"></ul>
+</footer>
+<noscript><p class="vazio">Este site precisa de JavaScript para funcionar.</p></noscript>
+</body>
+</html>

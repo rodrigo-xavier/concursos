@@ -1,0 +1,68 @@
+# Radar de Concursos
+
+Site estático, publicado no GitHub Pages, que reúne concursos públicos do Brasil e concursos com
+prêmio em dinheiro, daqui e de fora. Os filtros e as notificações ficam só no navegador de quem usa.
+
+## Como publicar (uma vez só)
+
+1. No GitHub, abra **Settings → Pages** e, em **Source**, escolha **GitHub Actions**.
+2. Abra **Actions → Atualizar e publicar → Run workflow**.
+
+O endereço do site aparece no fim da execução. Depois disso a base se atualiza sozinha três vezes por
+dia (6h17, 12h17 e 18h17, horário de Brasília; o GitHub pode atrasar alguns minutos).
+
+## O que o site faz
+
+- **Filtros:** tipo, situação das inscrições, estado, escolaridade, órgão, cargo, salário mínimo, taxa
+  máxima, número de vagas, início e fim das inscrições.
+- **Salvar filtro:** guarda o filtro no navegador. Ele volta aplicado na próxima visita e é o que define
+  as notificações.
+- **Sino:** mostra os concursos dos últimos 30 dias, ainda não encerrados, que combinam com o filtro
+  salvo. Abrir o concurso ou clicar em ✓ marca como lido e tira da lista.
+- **Histórico:** concursos encerrados ficam por um ano.
+- **Fora do sistema:** concursos previstos ou só autorizados, sem edital com prazo de inscrição.
+
+## De onde vêm os dados
+
+| Fonte | O que traz |
+| --- | --- |
+| [PCI Concursos](https://www.pciconcursos.com.br/concursos/) | Concursos públicos abertos |
+| [JC Concursos](https://jcconcursos.com.br/concursos/inscricoes-abertas) | Concursos públicos abertos e encerrados no último ano |
+| [PNCP](https://pncp.gov.br/app/editais) | Concursos com prêmio promovidos por órgãos públicos (API oficial) |
+| [Devpost](https://devpost.com/hackathons) | Hackathons com prêmio em dinheiro |
+| [Contest Watchers](https://www.contestwatchers.com/) | Foto, arte, design, vídeo e arquitetura |
+| [Reedsy](https://reedsy.com/resources/writing-contests/) | Concursos literários em inglês |
+
+O coletor respeita o `robots.txt` de cada site, faz no máximo uma requisição por segundo em cada um e
+não baixa de novo o que já leu. Quando a fonte não informa um campo (a taxa, por exemplo), o site mostra
+"não informado". O mesmo concurso encontrado em mais de uma fonte aparece uma vez só.
+
+Os dados são extraídos automaticamente e podem conter erros: confira sempre o edital oficial.
+
+## Estrutura
+
+- `coletor/`: programa em Python que lê as fontes e grava `site/dados/concursos.json`.
+  Cada fonte é um arquivo em `coletor/fontes/`.
+- `site/`: a página (HTML, CSS e JavaScript, sem dependências).
+- `testes/`: testes do coletor e das regras de filtro.
+- `.github/workflows/atualizar.yml`: coleta e publicação automáticas.
+
+## Rodar no computador
+
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+python -m coletor
+```
+
+```bash
+python -m http.server --directory site
+```
+
+Testes:
+
+```bash
+python -m unittest discover -s testes -t . && node --test testes/*.test.mjs
+```
