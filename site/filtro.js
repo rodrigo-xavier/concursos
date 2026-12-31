@@ -1,5 +1,7 @@
 // Regras de filtro e de notificação. Sem acesso ao DOM, para poder ser testado no Node.
 
+import { casa, normaliza, preparaBusca } from "./busca.js";
+
 export const UFS = {
   BR: "Nacional", AC: "Acre", AL: "Alagoas", AM: "Amazonas", AP: "Amapá", BA: "Bahia", CE: "Ceará",
   DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MG: "Minas Gerais",
@@ -11,7 +13,7 @@ export const NIVEIS = { fundamental: "Fundamental", medio: "Médio", tecnico: "T
 
 export const FILTRO_PADRAO = Object.freeze({
   tipos: ["publico"], situacoes: ["aberto", "futuro", "previsto"], ufs: [], niveis: [],
-  orgao: "", cargo: "", salarioMin: "", taxaMax: "", vagasMin: "", idade: "",
+  busca: "", orgao: "", cargo: "", salarioMin: "", taxaMax: "", vagasMin: "", idade: "",
   inicioDe: "", inicioAte: "", fimDe: "", fimAte: "", semDado: true, versao: 2,
 });
 
@@ -32,8 +34,6 @@ export function somaDias(iso, dias) {
 export function diasEntre(de, ate) {
   return Math.round((Date.parse(ate + "T00:00:00Z") - Date.parse(de + "T00:00:00Z")) / 86_400_000);
 }
-
-const normaliza = (t) => (t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function situacao(r, hoje) {
   if (r.suspenso) return "encerrado";
@@ -82,6 +82,7 @@ function aceitaIdade(r, idade) {
 export function combina(r, f, hoje) {
   if (f.tipos.length && !f.tipos.includes(r.tipo)) return false;
   if (f.situacoes.length && !f.situacoes.includes(situacao(r, hoje))) return false;
+  if (!casa(r, preparaBusca(f.busca))) return false;
   if (!contemPalavras([r.orgao, r.titulo, r.municipio].join(" "), f.orgao)) return false;
 
   const falta = (valor) => valor == null || valor.length === 0;

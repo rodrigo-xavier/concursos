@@ -114,6 +114,11 @@
 
   <main>
     <a id="voltar" class="voltar" href="#" hidden>← Todos os concursos</a>
+    <div class="busca">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+      <input id="busca" type="search" name="busca" form="filtros" aria-label="Buscar concursos" placeholder="Nome, cargo, cidade, sigla ou assunto" enterkeyhint="search" autocomplete="off" maxlength="120">
+    </div>
+    <p id="alem" class="alem" hidden><span id="alem-texto"></span> <button id="alem-botao" class="discreto" type="button"></button></p>
     <div class="barra">
       <p id="total" role="status"></p>
       <div class="modos" role="group" aria-label="Visualização">

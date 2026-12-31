@@ -2,6 +2,7 @@ import {
   UFS, NIVEIS, FILTRO_PADRAO, hojeEmBrasilia, diasEntre, situacao, completa, combina, ordena, novidades,
   dataDeNovidade, termoDeBusca, atualizaSalvos, listaDeSalvos,
 } from "./filtro.js";
+import { aprendeCidades, cargosDaBusca, casa, preparaBusca } from "./busca.js";
 
 const POR_PAGINA = 40;
 const CHAVE_FILTRO = "radar-concursos.filtro";
@@ -17,6 +18,7 @@ let registros = [];
 let visiveis = POR_PAGINA;
 let filtrados = [];
 let carregado = false;
+let semFiltros = false; // mostra tudo o que a busca achou, sem mexer nos filtros preenchidos
 let retorno = { visiveis: POR_PAGINA, rolagem: 0 }; // onde a lista completa estava ao abrir os salvos
 
 // ---------------------------------------------------------------- armazenamento
@@ -76,10 +78,13 @@ function montaFichas(alvo, nome, opcoes, rotulo) {
   }
 }
 
+// form.elements inclui a busca, que fica fora do formulário na página.
+const camposDe = (nome) => [...form.elements].filter((c) => c.name === nome);
+
 function leFormulario() {
   const f = {};
   for (const [campo, padrao] of Object.entries(FILTRO_PADRAO)) {
-    const campos = [...form.querySelectorAll(`[name="${campo}"]`)];
+    const campos = camposDe(campo);
     if (!campos.length) f[campo] = padrao; // "versao" não tem campo na tela
     else if (Array.isArray(padrao)) f[campo] = campos.filter((c) => c.checked).map((c) => c.value);
     else if (typeof padrao === "boolean") f[campo] = campos[0].checked;
@@ -90,7 +95,7 @@ function leFormulario() {
 
 function preencheFormulario(f) {
   for (const [campo, padrao] of Object.entries(FILTRO_PADRAO)) {
-    for (const c of form.querySelectorAll(`[name="${campo}"]`)) {
+    for (const c of camposDe(campo)) {
       if (Array.isArray(padrao)) c.checked = f[campo].includes(c.value);
       else if (typeof padrao === "boolean") c.checked = f[campo];
       else c.value = f[campo];
@@ -292,7 +297,9 @@ function cartao(r) {
   if (r.edital && r.edital !== r.url) links.append(link(r.edital, /\.pdf$/i.test(r.edital) ? "Edital (PDF)" : `Site da inscrição: ${dominio(r.edital)}`) ?? "");
   for (const f of r.fontes ?? []) if (f.url !== r.url) links.append(link(f.url, `Também em ${f.nome}`) ?? "");
 
-  const cargos = r.cargos?.length ? r.cargos.join(", ") : null;
+  // Numa busca, os cargos que combinam vêm primeiro: a lista pode ser longa e o cartão mostra só o começo.
+  const cargos = r.cargos?.length ? cargosDaBusca(r, vendoSalvos() ? null : preparaBusca($("busca").value))
+    .flatMap(({ cargo, achado }, i) => [i ? ", " : "", achado ? el("strong", {}, cargo) : cargo]) : null;
   return el("li", { class: "cartao" },
     blocoPrazo(r),
     estrela(r),
@@ -300,9 +307,28 @@ function cartao(r) {
       el("p", { class: "lugar" }, [lugar, r.municipio].filter(Boolean).join(" · ")),
       el("h3", {}, r.orgao),
       r.titulo !== r.orgao ? el("p", { class: "titulo" }, r.titulo) : null,
-      cargos ? el("p", { class: "cargos" }, cargos) : null,
+      cargos ? el("p", { class: "cargos" }, ...cargos) : null,
       r.fora ? el("p", { class: "fora" }, `Este concurso saiu da base do site. Estes são os dados de ${dataBR(r.fora)}.`) : null,
       dados, links, publico && !r.fora ? provasAnteriores(r) : null));
+}
+
+function textoDoVazio() {
+  const busca = $("busca").value.trim();
+  if (busca && !achadosNaBusca) return `Nada encontrado para “${busca}”. Tente menos palavras ou outro termo.`;
+  return "Nenhum concurso atende a este filtro. Tente ampliar os estados, o prazo ou os valores.";
+}
+
+// Quem busca pelo nome espera achar: avisa quando os outros filtros escondem resultados.
+let achadosNaBusca = 0;
+function mostraAlemDoFiltro(filtro) {
+  const termos = vendoSalvos() ? null : preparaBusca(filtro.busca);
+  const doFiltro = termos ? registros.filter((r) => combina(r, filtro, hoje)).length : 0;
+  achadosNaBusca = termos ? registros.filter((r) => casa(r, termos)).length : 0;
+  const escondidos = achadosNaBusca - doFiltro;
+  $("alem").hidden = !escondidos;
+  $("alem-texto").textContent = semFiltros ? "Mostrando também o que os seus filtros esconderiam."
+    : `Mais ${inteiro.format(escondidos)} ${escondidos === 1 ? "resultado escondido" : "resultados escondidos"} pelos seus filtros.`;
+  $("alem-botao").textContent = semFiltros ? "Voltar aos filtros" : "Mostrar todos";
 }
 
 function desenha() {
@@ -312,7 +338,7 @@ function desenha() {
   $("total").textContent = filtrados.length === 1 ? "1 concurso encontrado" : `${inteiro.format(filtrados.length)} concursos encontrados`;
   $("vazio").hidden = filtrados.length > 0;
   $("vazio").textContent = vendoSalvos() ? "Você ainda não salvou nenhum concurso. Use a estrela de um concurso para guardá-lo aqui."
-    : registros.length ? "Nenhum concurso atende a este filtro. Tente ampliar os estados, o prazo ou os valores."
+    : registros.length ? textoDoVazio()
     : "Ainda não há dados publicados. A primeira coleta automática preenche esta página.";
   desenhaSalvos();
 }
@@ -322,8 +348,9 @@ function aplica(quantos = POR_PAGINA) {
   visiveis = quantos;
   // Os salvos aparecem todos, combinem ou não com o filtro.
   filtrados = vendoSalvos() ? listaDeSalvos(salvos(), registros, $("ordem").value, hoje)
-    : ordena(registros.filter((r) => combina(r, f, hoje)), $("ordem").value);
+    : ordena(registros.filter((r) => (semFiltros ? casa(r, preparaBusca(f.busca)) : combina(r, f, hoje))), $("ordem").value);
   mostraEstadoDoFiltro(f);
+  mostraAlemDoFiltro(f);
   desenha();
 }
 
@@ -389,9 +416,12 @@ function rotulaTema() {
 }
 
 function ligaEventos() {
-  form.addEventListener("submit", (e) => e.preventDefault());
+  form.addEventListener("submit", (e) => { e.preventDefault(); $("busca").blur(); }); // fecha o teclado do celular
   let espera;
-  form.addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(aplica, 120); });
+  const aplicaLogo = () => { clearTimeout(espera); espera = setTimeout(aplica, 120); };
+  form.addEventListener("input", () => { semFiltros = false; aplicaLogo(); });
+  $("busca").addEventListener("input", () => { if (!$("busca").value.trim()) semFiltros = false; aplicaLogo(); });
+  $("alem-botao").addEventListener("click", () => { semFiltros = !semFiltros; aplica(); });
   $("ordem").addEventListener("change", () => aplica());
   addEventListener("hashchange", trocaVista);
   $("tema").addEventListener("click", () => window.alternaTema());
@@ -409,7 +439,7 @@ function ligaEventos() {
     mostraEstadoDoFiltro(f);
     desenhaAvisos();
   });
-  $("limpar").addEventListener("click", () => { preencheFormulario(completa(null)); aplica(); });
+  $("limpar").addEventListener("click", () => { semFiltros = false; preencheFormulario(completa(null)); aplica(); });
   $("abrir-filtros").addEventListener("click", (e) => {
     const aberto = form.classList.toggle("aberto");
     e.currentTarget.setAttribute("aria-expanded", String(aberto));
@@ -453,6 +483,7 @@ async function inicia() {
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
     const dados = await resposta.json();
     registros = dados.concursos;
+    aprendeCidades(registros);
     carregado = true;
     mostraFontes(dados);
   } catch (erro) {

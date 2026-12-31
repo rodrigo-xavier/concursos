@@ -16,6 +16,10 @@ dia (6h17, 12h17 e 18h17, horário de Brasília; o GitHub pode atrasar alguns mi
 
 ## O que o site faz
 
+- **Busca:** procura em órgão, título, cargos, cidade e estado. Ignora acento e plural, entende siglas
+  ("PM", "TJSP") e termos relacionados ("polícia" também acha delegado; "saúde", enfermeiro e médico). Se os
+  filtros esconderem resultados, a página avisa e mostra todos com um clique. As palavras relacionadas ficam em
+  `site/busca.js`.
 - **Filtros:** tipo, situação das inscrições, estado, escolaridade, órgão, cargo, salário mínimo, taxa
   máxima, número de vagas, idade, início e fim das inscrições.
 - **Idade mínima e máxima:** aparecem quando a notícia ou o edital informa. Quando o limite parece valer só

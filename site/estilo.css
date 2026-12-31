@@ -56,7 +56,7 @@ a.redondo { color: inherit; }
 .so-celular { display: none; }
 
 .pagina.so-salvos { grid-template-columns: minmax(0, 1fr); }
-.pagina.so-salvos .filtros, .pagina.so-salvos .so-celular { display: none; }
+.pagina.so-salvos .filtros, .pagina.so-salvos .so-celular, .so-salvos .busca { display: none; }
 .voltar { display: inline-block; margin-bottom: 14px; font-weight: 600; }
 
 .filtros { display: grid; gap: 18px; }
@@ -84,6 +84,12 @@ fieldset .campo { font-weight: 400; }
 #mais { display: block; margin: 20px auto 0; }
 
 .nota { margin-top: -10px; }
+
+.busca { position: relative; margin-bottom: 14px; }
+.busca svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--suave); pointer-events: none; }
+.busca input { width: 100%; padding: 11px 14px 11px 44px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--papel); font-size: 1rem; }
+.alem { margin: -4px 0 12px; font-size: .9rem; color: var(--suave); }
+.alem .discreto { padding-inline: 0; font-size: .9rem; font-weight: 600; }
 
 .barra { display: flex; align-items: center; gap: 12px 20px; margin-bottom: 14px; }
 #total { font-weight: 600; margin-right: auto; }
@@ -113,6 +119,7 @@ fieldset .campo { font-weight: 400; }
 h3 { font-size: 1.1rem; line-height: 1.3; }
 .titulo { margin-top: 2px; }
 .cargos { margin-top: 6px; font-size: .92rem; color: var(--suave); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cargos strong { color: var(--tinta); font-weight: 600; }
 .dados { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linha); }
 .dados dt { font-size: .78rem; color: var(--suave); }
 .dados dd { font-weight: 600; font-size: .95rem; font-variant-numeric: tabular-nums; }
