@@ -72,7 +72,8 @@ function leFormulario() {
   const f = {};
   for (const [campo, padrao] of Object.entries(FILTRO_PADRAO)) {
     const campos = [...form.querySelectorAll(`[name="${campo}"]`)];
-    if (Array.isArray(padrao)) f[campo] = campos.filter((c) => c.checked).map((c) => c.value);
+    if (!campos.length) f[campo] = padrao; // "versao" não tem campo na tela
+    else if (Array.isArray(padrao)) f[campo] = campos.filter((c) => c.checked).map((c) => c.value);
     else if (typeof padrao === "boolean") f[campo] = campos[0].checked;
     else f[campo] = campos[0].value;
   }
@@ -109,6 +110,9 @@ function blocoPrazo(r) {
   } else if (s === "encerrado") {
     [destaque, legenda] = ["Encerrado", r.fim ? `em ${dataBR(r.fim)}` : "saiu da listagem"];
     tom = "apagado";
+  } else if (s === "previsto") {
+    [destaque, legenda] = ["Previsto", `notícia de ${dataBR(r.publicado_em)}`];
+    tom = "previsto";
   } else if (s === "futuro") {
     [destaque, legenda] = [`Abre ${dataBR(r.inicio).slice(0, 5)}`, r.fim ? `até ${dataBR(r.fim)}` : ""];
     tom = "futuro";
@@ -152,7 +156,9 @@ function cartao(r) {
   } else {
     dados.append(dado(r.tipo === "premio_br" ? "Prêmio total estimado" : "Prêmio de até", r.premio != null ? dinheiro(r.premio, r.moeda ?? "BRL") : null));
   }
-  dados.append(dado("Inscrição", taxa), dado("Início", dataBR(r.inicio), true), dado("Fim", dataBR(r.fim), true));
+  // Previsto não tem prazo, e quase nunca taxa.
+  if (!r.previsto || taxa) dados.append(dado("Inscrição", taxa));
+  if (!r.previsto) dados.append(dado("Início", dataBR(r.inicio), true), dado("Fim", dataBR(r.fim), true));
 
   const links = el("p", { class: "links" });
   links.append(link(r.url, `Ver concurso em ${dominio(r.url)}`, "principal") ?? "");
@@ -200,6 +206,7 @@ function marcaLidas(ids) {
 
 function aviso(r) {
   const detalhes = [
+    r.previsto ? "Previsto" : null,
     r.ufs?.map((u) => (u === "BR" ? "Nacional" : u)).join(", "),
     r.vagas != null ? `${inteiro.format(r.vagas)} ${r.vagas === 1 ? "vaga" : "vagas"}` : null,
     r.premio != null ? `prêmio ${dinheiro(r.premio, r.moeda ?? "BRL")}` : null,

@@ -10,9 +10,9 @@ export const UFS = {
 export const NIVEIS = { fundamental: "Fundamental", medio: "Médio", tecnico: "Técnico", superior: "Superior" };
 
 export const FILTRO_PADRAO = Object.freeze({
-  tipos: ["publico"], situacoes: ["aberto", "futuro"], ufs: [], niveis: [],
+  tipos: ["publico"], situacoes: ["aberto", "futuro", "previsto"], ufs: [], niveis: [],
   orgao: "", cargo: "", salarioMin: "", taxaMax: "", vagasMin: "", idade: "",
-  inicioDe: "", inicioAte: "", fimDe: "", fimAte: "", semDado: true,
+  inicioDe: "", inicioAte: "", fimDe: "", fimAte: "", semDado: true, versao: 2,
 });
 
 export const DIAS_DE_NOVIDADE = 30;
@@ -37,6 +37,7 @@ const normaliza = (t) => (t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLow
 
 export function situacao(r, hoje) {
   if (r.suspenso) return "encerrado";
+  if (r.previsto) return "previsto";
   if (r.fim ? r.fim < hoje : r.listado_ate && r.listado_ate < somaDias(hoje, -TOLERANCIA_LISTAGEM)) return "encerrado";
   return r.inicio && r.inicio > hoje ? "futuro" : "aberto";
 }
@@ -48,6 +49,11 @@ export function completa(filtro) {
     const valor = filtro?.[campo];
     if (Array.isArray(padrao) ? Array.isArray(valor) : typeof valor === typeof padrao) saida[campo] = valor;
   }
+  // Filtros salvos antes de o site ter previstos: quem acompanhava os que ainda vão abrir passa a vê-los também.
+  if (filtro && !filtro.versao && !saida.situacoes.includes("previsto")) {
+    saida.situacoes = saida.situacoes.flatMap((s) => (s === "futuro" ? [s, "previsto"] : [s]));
+  }
+  saida.versao = FILTRO_PADRAO.versao;
   return saida;
 }
 

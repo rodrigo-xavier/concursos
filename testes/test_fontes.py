@@ -76,9 +76,13 @@ class Jc(unittest.TestCase):
         self.assertEqual((f["ufs"], f["municipio"], f["cargos"], f["escolaridade"]), (["GO"], "Goiânia", ["Analista", "Técnico"], ["medio", "superior"]))
         self.assertEqual((f["inicio"], f["fim"]), (date(2026, 9, 16), date(2026, 10, 23)))
 
-    def test_previstos_e_vagas_privadas_ficam_de_fora(self):
-        self.assertIsNone(self.ficha(situacao="Previsto"))
-        self.assertIsNone(self.ficha(situacao="Autorizado"))
+    def test_previstos_nao_tem_prazo(self):
+        for situacao in ("Previsto", "Autorizado"):
+            f = self.ficha(situacao=situacao, datas=None)
+            self.assertEqual((f["previsto"], f["inicio"], f["fim"], f["vagas"]), (True, None, None, 1054))
+        self.assertFalse(self.ficha()["previsto"])
+
+    def test_vagas_privadas_ficam_de_fora(self):
         self.assertIsNone(self.ficha(titulo="Empregos Atento 2026"))
         self.assertIsNone(self.ficha(datas=None))
 
@@ -152,14 +156,38 @@ class Releitura(unittest.TestCase):
         self.assertEqual(itens[urls[1]]["cargos"], [], "o resumo não pode substituir os cargos já lidos")
         self.assertEqual(set(ctx.memoria_nova().values()), {pci.VERSAO})
 
-    def test_jc_deixa_a_releitura_por_ultimo(self):
+    def jc(self, memoria, previstos=(), maximo=800):
+        """Coleta com a última notícia de todas as páginas em 30/12/2026."""
         nomes = ["relida", "em-dia", "alterada", "nova"]
-        mapa = "".join(f"<url><loc>https://jc.example/{n}</loc> <lastmod>2026-12-30</lastmod></url>" for n in nomes)
-        rede = RedeFalsa({jc.SITEMAP: mapa} | {f"https://jc.example/{n}": "<h1>x</h1>" for n in nomes})
-        memoria = {"https://jc.example/relida": "2026-12-30", "https://jc.example/em-dia": f"2026-12-30 {jc.VERSAO}",
-                   "https://jc.example/alterada": f"2026-12-01 {jc.VERSAO}"}
-        jc.coletar(Contexto(HOJE, memoria, maximo_por_fonte=2, rede=rede))
-        self.assertEqual([u.rsplit("/", 1)[-1] for u in rede.pedidos[1:]], ["alterada", "nova"])
+        mapa = "".join(f"<url><loc>{jc.RAIZ}/concurso/{n}</loc> <lastmod>2026-12-30</lastmod></url>" for n in nomes)
+        linha = '<div><a href="/concurso/{0}"><h2>X <span class="badge">Previsto</span></h2></a><h3>Concurso {0}: banca definida</h3></div>'
+        ficha = lambda n: (f'<h1>Concurso {n}</h1><span class="badge">{"Previsto" if n in previstos else "Encerrado"}</span>'
+                           "<table><tr><td><b>Orgão:</b></td><td>Prefeitura de X</td></tr></table>")
+        rede = RedeFalsa({jc.SITEMAP: mapa, jc.SEM_EDITAL[1]: "",
+                          jc.SEM_EDITAL[0]: '<a href="?page=2">2</a>', jc.SEM_EDITAL[0] + "?page=2": "".join(map(linha.format, previstos))}
+                         | {f"{jc.RAIZ}/concurso/{n}": ficha(n) for n in nomes})
+        ctx = Contexto(HOJE, {f"{jc.RAIZ}/concurso/{n}": m for n, m in memoria.items()}, maximo_por_fonte=maximo, rede=rede)
+        itens = jc.coletar(ctx)
+        return [u.rsplit("/", 1)[-1] for u in rede.pedidos if "/concurso/" in u], itens, ctx.memoria_nova()
+
+    def test_jc_deixa_a_releitura_por_ultimo(self):
+        memoria = {"relida": "2026-12-30", "em-dia": f"2026-12-30 {jc.VERSAO}", "alterada": f"2026-12-01 {jc.VERSAO}"}
+        lidas, _, _ = self.jc(memoria, previstos=["fora-do-mapa"], maximo=2)
+        self.assertEqual(lidas, ["alterada", "nova"])
+
+    def test_jc_rele_quem_entrou_ou_saiu_dos_previstos(self):
+        em_dia = f"2026-12-30 {jc.VERSAO}"
+        memoria = {"relida": em_dia + jc.PREVISTO, "em-dia": em_dia + jc.PREVISTO, "alterada": em_dia, "nova": em_dia}
+        lidas, itens, nova = self.jc(memoria, previstos=["em-dia", "alterada"])
+        self.assertEqual(lidas, ["relida", "alterada"])
+        self.assertEqual(itens[0], {"url": f"{jc.RAIZ}/concurso/relida"}, "deixou de ser previsto")
+        self.assertEqual((itens[1]["titulo"], itens[1]["publicado_em"]), ("Concurso alterada: banca definida", date(2026, 12, 30)))
+        self.assertEqual(self.jc({u.rsplit("/", 1)[-1]: m for u, m in nova.items()}, previstos=["em-dia", "alterada"])[0], [])
+
+    def test_jc_sem_a_listagem_mantem_os_previstos_conhecidos(self):
+        em_dia = f"2026-12-30 {jc.VERSAO}"
+        memoria = {"relida": em_dia + jc.PREVISTO, "em-dia": em_dia, "alterada": em_dia, "nova": em_dia}
+        self.assertEqual(self.jc(memoria)[0], [])
 
 
 class ContextoTeste(unittest.TestCase):

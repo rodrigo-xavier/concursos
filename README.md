@@ -27,14 +27,16 @@ dia (6h17, 12h17 e 18h17, horário de Brasília; o GitHub pode atrasar alguns mi
 - **Sino:** mostra os concursos dos últimos 30 dias, ainda não encerrados, que combinam com o filtro
   salvo. Abrir o concurso ou clicar em ✓ marca como lido e tira da lista.
 - **Histórico:** concursos encerrados ficam por um ano.
-- **Fora do sistema:** concursos previstos ou só autorizados, sem edital com prazo de inscrição.
+- **Previstos:** concursos anunciados ou autorizados, ainda sem edital, com a manchete e a data da última
+  notícia. Saem da lista depois de um ano sem notícia. Quando o edital é publicado, o concurso gera uma
+  notificação nova. Para não vê-los, desmarque "Previstas" no filtro.
 
 ## De onde vêm os dados
 
 | Fonte | O que traz |
 | --- | --- |
 | [PCI Concursos](https://www.pciconcursos.com.br/concursos/) | Concursos públicos abertos |
-| [JC Concursos](https://jcconcursos.com.br/concursos/inscricoes-abertas) | Concursos públicos abertos e encerrados no último ano |
+| [JC Concursos](https://jcconcursos.com.br/concursos/inscricoes-abertas) | Concursos públicos abertos, previstos e encerrados no último ano |
 | [PNCP](https://pncp.gov.br/app/editais) | Concursos com prêmio promovidos por órgãos públicos (API oficial) |
 | [Devpost](https://devpost.com/hackathons) | Hackathons com prêmio em dinheiro |
 | [Contest Watchers](https://www.contestwatchers.com/) | Foto, arte, design, vídeo e arquitetura |

@@ -9,6 +9,8 @@ from datetime import date, timedelta
 from .extrai import UFS, chave
 
 RETENCAO = timedelta(days=365)
+# Inscrição reaberta volta em poucas semanas; com mais tempo que isso, é outro concurso na mesma página.
+NOVA_EDICAO = timedelta(days=60)
 
 TIPOS = ("publico", "premio_br", "internacional")
 
@@ -16,10 +18,10 @@ CAMPOS = (
     "id", "tipo", "titulo", "orgao", "ufs", "municipio", "cargos", "escolaridade",
     "vagas", "cadastro_reserva", "salario_min", "salario_max", "taxa_min", "taxa_max",
     "idade_min", "idade_max", "idade_parcial",
-    "premio", "moeda", "inicio", "fim", "url", "edital", "suspenso", "fontes",
+    "premio", "moeda", "previsto", "inicio", "fim", "url", "edital", "suspenso", "fontes",
     "publicado_em", "visto_em", "listado_ate",
 )
-_CONTROLE = {"id", "fontes", "visto_em", "listado_ate", "publicado_em", "url", "suspenso", "idade_parcial"}
+_CONTROLE = {"id", "fontes", "visto_em", "listado_ate", "publicado_em", "url", "suspenso", "previsto", "idade_parcial"}
 
 
 def identidade(r: dict, url: str) -> str:
@@ -27,8 +29,8 @@ def identidade(r: dict, url: str) -> str:
     return f"{url} {chave(r['titulo'])}" if r["tipo"] == "internacional" else url
 
 
-def novo_id(r: dict) -> str:
-    return hashlib.sha256(identidade(r, r["url"]).encode()).hexdigest()[:12]
+def novo_id(r: dict, sufixo: str = "") -> str:
+    return hashlib.sha256((identidade(r, r["url"]) + sufixo).encode()).hexdigest()[:12]
 
 
 def chave_orgao(nome: str) -> str:
@@ -89,6 +91,8 @@ def valido(r: dict) -> bool:
 
 
 def dentro_da_janela(r: dict, hoje: date) -> bool:
+    if r.get("previsto"):  # um ano sem notícia: não dá mais para dizer que está previsto
+        return (_iso(r, "publicado_em") or hoje) >= hoje - RETENCAO
     ultima = _iso(r, "fim") or _iso(r, "listado_ate") or _iso(r, "visto_em") or hoje
     return ultima >= hoje - RETENCAO
 
@@ -110,6 +114,26 @@ def _mesmos_numeros(a: dict, b: dict) -> bool:
         return _mesmo_salario(a, b) or (falta_salario and a["vagas"] >= 20)
     # Salário quebrado e alto dificilmente coincide; piso e valores redondos, sim.
     return _mesmo_salario(a, b) and salario > 3000 and salario % 100 != 0
+
+
+def _edicao_anterior(r: dict, novo: dict) -> bool:
+    fim, inicio = _iso(r, "fim"), _iso(novo, "inicio")
+    return bool(fim and inicio) and inicio - fim > NOVA_EDICAO
+
+
+def _ja_abriu(previsto: dict, do_orgao: list[dict]) -> bool:
+    """Outra fonte publicou o edital depois da última notícia do previsto, que ficou desatualizado."""
+    palavras = lambda r: {p for p in chave(" ".join(r.get("cargos") or [])).split() if len(p) > 4}
+    estagio = lambda r: "estagi" in chave(r["titulo"])
+    for r in do_orgao:
+        if previsto["fontes"][0]["nome"] in {f["nome"] for f in r["fontes"]}:
+            continue  # a própria fonte trata os dois como concursos diferentes
+        if (estagio(r) != estagio(previsto) or not _mesmo_lugar(previsto, r)
+                or (r.get("publicado_em") or r["visto_em"]) <= previsto["publicado_em"]):
+            continue
+        if not palavras(previsto) or not palavras(r) or palavras(previsto) & palavras(r):
+            return True
+    return False
 
 
 def _dias(a: dict, b: dict) -> int:
@@ -137,15 +161,18 @@ class Base:
     def _busca(self, indice: dict, chave_busca: tuple) -> list[dict]:
         return [self.registros[i] for i in sorted(indice.get(chave_busca, ()))]
 
+    def do_orgao(self, r: dict) -> list[dict]:
+        return self._busca(self._por_orgao, (r["tipo"], chave_orgao(r["orgao"])))
+
     def procura(self, novo: dict) -> list[dict]:
         """Registros já existentes do mesmo concurso.
 
         Mais de um significa que a fonte resume num item só o que outra separa por edital.
         """
-        conhecidos = self._busca(self._por_url, identidade(novo, novo["url"]))
+        conhecidos = [r for r in self._busca(self._por_url, identidade(novo, novo["url"])) if not _edicao_anterior(r, novo)]
         if conhecidos:
             return conhecidos
-        do_orgao = [r for r in self._busca(self._por_orgao, (novo["tipo"], chave_orgao(novo["orgao"]))) if _mesmo_lugar(r, novo)]
+        do_orgao = [r for r in self.do_orgao(novo) if _mesmo_lugar(r, novo)]
         mesmas_vagas = lambda r: bool(novo.get("vagas")) and r.get("vagas") == novo["vagas"]
         if novo.get("renovado"):
             # Prorrogação ganha notícia nova na mesma fonte: reconhece por vagas e salário iguais.
@@ -187,14 +214,27 @@ def _atualiza(r: dict, novo: dict, fonte: dict, primeira_vez: bool) -> None:
 
 def consolida(antigos: list[dict], coletados: list[dict], hoje: date) -> list[dict]:
     """`coletados` vem em ordem de prioridade: a primeira fonte vence, as demais completam."""
-    base = Base(antigos)
+    # Previstos ficam à parte: sem prazo, não há como casá-los com os concursos das outras fontes. O id é outro
+    # para que a abertura das inscrições seja novidade até para quem já leu a notícia do previsto.
+    previstos = {r["url"]: r for r in antigos if r.get("previsto")}
+    base = Base([r for r in antigos if not r.get("previsto")])
     atualizados: set[str] = set()
-    for novo in filter(valido, coletados):
+    for novo in coletados:
+        anterior = previstos.pop(novo["url"], {})
+        if not valido(novo):
+            continue
         fonte = {"nome": novo["fonte"], "url": novo["url"]}
+        if novo.get("previsto"):
+            r = {c: novo.get(c) for c in CAMPOS}
+            r.update(id=novo_id(novo, " previsto"), fontes=[fonte], visto_em=anterior.get("visto_em") or hoje.isoformat())
+            previstos[novo["url"]] = r
+            continue
         achados = base.procura(novo)
         if not achados:
             r = {c: novo.get(c) for c in CAMPOS}
             r.update(id=novo_id(novo), fontes=[fonte], visto_em=hoje.isoformat())
+            if r["id"] in base.registros:  # nova edição na mesma página: a anterior continua no histórico
+                r["id"] = novo_id(novo, f" {novo['inicio']}")
             base.registros[r["id"]] = r
             achados = [r]
         elif len(achados) == 1:
@@ -208,7 +248,8 @@ def consolida(antigos: list[dict], coletados: list[dict], hoje: date) -> list[di
             atualizados.add(r["id"])
             base.indexa(r)
 
-    mantidos = [r for r in base.registros.values() if dentro_da_janela(r, hoje)]
+    ainda_previstos = [r for r in previstos.values() if not _ja_abriu(r, base.do_orgao(r))]
+    mantidos = [r for r in [*base.registros.values(), *ainda_previstos] if dentro_da_janela(r, hoje)]
     for r in mantidos:
         r["idade_parcial"] = idade_parcial(r)
     mantidos.sort(key=lambda r: (r.get("publicado_em") or r["visto_em"], r["id"]), reverse=True)

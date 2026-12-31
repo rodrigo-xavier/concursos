@@ -91,6 +91,40 @@ class Consolida(unittest.TestCase):
         self.assertEqual(parcial(cargos=["Motorista"]), [])
         self.assertEqual(parcial(cargos=["Soldado", "Oficial"], titulo="Concurso PM SP", orgao="PM SP - Polícia Militar"), ["min"])
 
+    def test_previsto_vira_concurso_aberto(self):
+        previsto = item(previsto=True, fim=None, titulo="Prefeitura X: banca definida", publicado_em="2026-12-10")
+        um = consolida([], [previsto], HOJE)
+        self.assertTrue(um[0]["previsto"])
+        dois = consolida(um, [previsto | {"titulo": "Prefeitura X: edital iminente"}], HOJE + timedelta(days=2))
+        self.assertEqual([(r["id"], r["visto_em"], r["titulo"]) for r in dois], [(um[0]["id"], "2026-12-31", "Prefeitura X: edital iminente")])
+        tres = consolida(dois, [item(inicio="2027-01-05")], HOJE + timedelta(days=5))
+        self.assertEqual(len(tres), 1)
+        self.assertFalse(tres[0].get("previsto"))
+        self.assertNotEqual(tres[0]["id"], um[0]["id"], "a abertura precisa gerar nova notificação")
+
+    def test_previsto_sai_da_base(self):
+        previsto = item(previsto=True, fim=None, cargos=["Analista"], publicado_em="2026-12-10")
+        um = consolida([], [previsto], HOJE)
+        self.assertEqual(len(consolida(um, [], HOJE)), 1)
+        self.assertEqual(consolida(um, [{"fonte": "A", "url": previsto["url"]}], HOJE), [], "a fonte não o lista mais como previsto")
+        self.assertEqual(consolida(um, [], date(2027, 12, 11)), [], "um ano sem notícia")
+        de_b = lambda **kw: consolida(um, [item(fonte="B", url="https://b.example/1", **kw)], HOJE)
+        self.assertEqual(len(de_b(cargos=["Analista Judiciário"], publicado_em="2026-12-20")), 1, "outra fonte já tem o edital")
+        self.assertEqual(len(de_b(cargos=["Motorista"], publicado_em="2026-12-20")), 2, "é outro concurso do órgão")
+        outra_pagina = item(url="https://a.example/z", cargos=["Analista"], publicado_em="2026-12-20")
+        self.assertEqual(len(consolida(um, [outra_pagina], HOJE)), 2, "a mesma fonte separa os dois concursos")
+        self.assertEqual(len(de_b(titulo="Prefeitura X abre seleção de estágio", publicado_em="2026-12-20")), 2, "estágio não é concurso")
+        self.assertEqual(len(de_b(cargos=["Analista"], publicado_em="2026-12-01")), 2, "abriu antes de o previsto ser noticiado")
+
+    def test_nova_edicao_na_mesma_pagina(self):
+        antigo = consolida([], [item(inicio="2026-02-01", fim="2026-03-01")], HOJE)
+        nova = item(inicio="2026-12-20", fim="2027-01-20")
+        dois = consolida(antigo, [nova], HOJE)
+        self.assertEqual(sorted(r["fim"] for r in dois), ["2026-03-01", "2027-01-20"])
+        self.assertEqual(len({r["id"] for r in dois}), 2)
+        self.assertEqual({r["id"] for r in consolida(dois, [nova | {"vagas": 3}], HOJE)}, {r["id"] for r in dois})
+        self.assertEqual(len(consolida(antigo, [item(inicio="2026-03-10", fim="2026-04-01")], HOJE)), 1, "reabertura é o mesmo concurso")
+
     def test_outro_estado_nao_une(self):
         self.assertEqual(len(consolida([], [item(), item(fonte="B", ufs=["MG"], url="https://b.example/y")], HOJE)), 2)
 

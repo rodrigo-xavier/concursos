@@ -22,6 +22,17 @@ test("situação das inscrições", () => {
   assert.equal(situacao(r({ fim: null, listado_ate: "2026-12-20" }), HOJE), "encerrado");
 });
 
+test("previstos", () => {
+  const previsto = { id: "p", previsto: true, inicio: undefined, fim: undefined, publicado_em: "2026-12-29" };
+  assert.equal(situacao(r(previsto), HOJE), "previsto");
+  assert.ok(passa(previsto, {}), "aparecem no filtro padrão");
+  assert.ok(!passa(previsto, { situacoes: ["aberto"], versao: 2 }));
+  assert.deepEqual(completa({ situacoes: ["aberto", "futuro", "encerrado"] }).situacoes, ["aberto", "futuro", "previsto", "encerrado"], "filtro salvo antigo");
+  assert.deepEqual(completa({ situacoes: ["aberto"] }).situacoes, ["aberto"]);
+  assert.deepEqual(completa({ situacoes: ["aberto", "futuro"], versao: 2 }).situacoes, ["aberto", "futuro"], "desmarcado de propósito");
+  assert.equal(novidades([r(previsto)], {}, new Set(), HOJE).length, 1);
+});
+
 test("o dia vira à meia-noite de Brasília", () => {
   assert.equal(hojeEmBrasilia(new Date("2027-01-01T02:59:00Z")), "2026-12-31");
   assert.equal(hojeEmBrasilia(new Date("2027-01-01T03:00:00Z")), "2027-01-01");

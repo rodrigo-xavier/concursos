@@ -3,6 +3,7 @@
   --fundo: #f3f5f4; --papel: #ffffff; --tinta: #17211f; --suave: #5b6a67; --linha: #d9e0de;
   --marca: #0f5e59; --marca-tinta: #ffffff; --marca-clara: #e0efec;
   --alerta: #a63d12; --alerta-clara: #fbe9e1; --futuro: #2c4f8f; --futuro-clara: #e5ecf8;
+  --previsto: #6b4390; --previsto-clara: #f0e8f7;
   --aviso: #c62f2f;
   --raio: 8px;
 }
@@ -11,6 +12,7 @@
   --fundo: #101615; --papel: #19211f; --tinta: #e6ecea; --suave: #9aaba7; --linha: #2c3835;
   --marca: #6cc7bd; --marca-tinta: #0b1f1d; --marca-clara: #1b3532;
   --alerta: #f0a27f; --alerta-clara: #3a231a; --futuro: #a5c0f2; --futuro-clara: #1f2a40;
+  --previsto: #cfb0ee; --previsto-clara: #2f2340;
   --aviso: #d94848;
 }
 * { box-sizing: border-box; }
@@ -90,6 +92,7 @@ fieldset .campo { font-weight: 400; }
 .prazo span { font-size: .8rem; }
 .prazo.urgente { background: var(--alerta-clara); color: var(--alerta); }
 .prazo.futuro { background: var(--futuro-clara); color: var(--futuro); }
+.prazo.previsto { background: var(--previsto-clara); color: var(--previsto); }
 .prazo.apagado { background: var(--fundo); color: var(--suave); }
 .corpo { padding: 14px 18px 16px; min-width: 0; overflow-wrap: anywhere; }
 .lugar { font-size: .85rem; color: var(--suave); }
