@@ -1,12 +1,13 @@
 import {
   UFS, NIVEIS, FILTRO_PADRAO, hojeEmBrasilia, diasEntre, situacao, completa, combina, ordena, novidades,
-  dataDeNovidade, termoDeBusca,
+  dataDeNovidade, termoDeBusca, atualizaSalvos, listaDeSalvos,
 } from "./filtro.js";
 
 const POR_PAGINA = 40;
 const CHAVE_FILTRO = "radar-concursos.filtro";
 const CHAVE_LIDAS = "radar-concursos.lidas";
 const CHAVE_MODO = "radar-concursos.modo";
+const CHAVE_SALVOS = "radar-concursos.salvos";
 
 const $ = (id) => document.getElementById(id);
 const form = $("filtros");
@@ -15,6 +16,8 @@ const hoje = hojeEmBrasilia();
 let registros = [];
 let visiveis = POR_PAGINA;
 let filtrados = [];
+let carregado = false;
+let retorno = { visiveis: POR_PAGINA, rolagem: 0 }; // onde a lista completa estava ao abrir os salvos
 
 // ---------------------------------------------------------------- armazenamento
 
@@ -25,6 +28,11 @@ function grava(chave, valor) {
   try { localStorage.setItem(chave, JSON.stringify(valor)); return true; } catch { return false; }
 }
 const filtroSalvo = () => { const f = le(CHAVE_FILTRO); return f && completa(f); };
+function salvos() {
+  const s = le(CHAVE_SALVOS);
+  return Object.fromEntries(Object.entries(s ?? {}).filter(([id, v]) => v?.registro?.id === id && v.registro.orgao));
+}
+const vendoSalvos = () => location.hash === "#salvos";
 const lidas = () => { const l = le(CHAVE_LIDAS); return new Set(Array.isArray(l) ? l : []); };
 
 // ------------------------------------------------------------------- utilidades
@@ -195,6 +203,69 @@ function provasAnteriores(r) {
   return caixa;
 }
 
+// ----------------------------------------------------------------------- salvos
+
+function estrela(r) {
+  const botao = el("button", { type: "button", class: "estrela", "data-id": r.id, "aria-label": `Salvar concurso: ${r.orgao}` },
+    $("molde-estrela").content.cloneNode(true), el("span", {}));
+  botao.addEventListener("click", () => alternaSalvo(r));
+  return botao;
+}
+
+function alternaSalvo(r) {
+  const atuais = salvos(); // relê: outra aba pode ter mudado
+  if (atuais[r.id]) delete atuais[r.id];
+  else {
+    const { fora, ...registro } = r;
+    atuais[r.id] = { registro, visto: fora ?? hoje };
+  }
+  if (grava(CHAVE_SALVOS, atuais)) desenhaSalvos();
+  else mostraRecado("O navegador não permitiu salvar (modo privado ou armazenamento cheio ou bloqueado).");
+}
+
+// Não refaz a lista: na tela de salvos, o que foi removido fica esmaecido e a estrela desfaz a remoção.
+function desenhaSalvos() {
+  const atuais = salvos();
+  const n = Object.keys(atuais).length;
+  for (const b of document.querySelectorAll(".estrela")) {
+    const salvo = b.dataset.id in atuais;
+    b.setAttribute("aria-pressed", String(salvo));
+    b.title = salvo ? "Remover dos salvos" : "Salvar concurso";
+    b.querySelector("span").textContent = salvo ? "Salvo" : "Salvar";
+  }
+  $("contador-salvos").hidden = n === 0;
+  $("contador-salvos").textContent = n > 99 ? "99+" : n;
+  $("ver-salvos").setAttribute("aria-label", `Concursos salvos: ${n}`);
+  if (carregado && vendoSalvos()) $("total").textContent = n === 1 ? "1 concurso salvo" : `${inteiro.format(n)} concursos salvos`;
+}
+
+let sumico;
+function mostraRecado(texto) {
+  $("recado").textContent = texto;
+  $("recado").hidden = false;
+  clearTimeout(sumico);
+  sumico = setTimeout(() => { $("recado").hidden = true; }, 7000);
+}
+
+function preparaVista() {
+  const abertos = vendoSalvos();
+  document.querySelector(".pagina").classList.toggle("so-salvos", abertos);
+  $("voltar").hidden = !abertos;
+  $("ver-salvos").href = abertos ? "#" : "#salvos";
+  $("ver-salvos").title = abertos ? "Voltar para todos os concursos" : "Concursos salvos";
+  if (abertos) $("ver-salvos").setAttribute("aria-current", "page"); else $("ver-salvos").removeAttribute("aria-current");
+}
+
+function trocaVista() {
+  const estava = document.querySelector(".pagina").classList.contains("so-salvos");
+  if (estava === vendoSalvos()) return;
+  if (!estava) retorno = { visiveis, rolagem: scrollY };
+  preparaVista();
+  if (!carregado) return;
+  aplica(estava ? retorno.visiveis : POR_PAGINA);
+  scrollTo(0, estava ? retorno.rolagem : 0);
+}
+
 function cartao(r) {
   const publico = r.tipo === "publico";
   const lugar = r.ufs?.length ? r.ufs.map((u) => (u === "BR" ? "Nacional" : u)).join(", ") : r.tipo === "internacional" ? "Internacional" : null;
@@ -224,12 +295,14 @@ function cartao(r) {
   const cargos = r.cargos?.length ? r.cargos.join(", ") : null;
   return el("li", { class: "cartao" },
     blocoPrazo(r),
+    estrela(r),
     el("div", { class: "corpo" },
       el("p", { class: "lugar" }, [lugar, r.municipio].filter(Boolean).join(" · ")),
       el("h3", {}, r.orgao),
       r.titulo !== r.orgao ? el("p", { class: "titulo" }, r.titulo) : null,
       cargos ? el("p", { class: "cargos" }, cargos) : null,
-      dados, links, publico ? provasAnteriores(r) : null));
+      r.fora ? el("p", { class: "fora" }, `Este concurso saiu da base do site. Estes são os dados de ${dataBR(r.fora)}.`) : null,
+      dados, links, publico && !r.fora ? provasAnteriores(r) : null));
 }
 
 function desenha() {
@@ -238,14 +311,18 @@ function desenha() {
   $("mais").hidden = filtrados.length <= visiveis;
   $("total").textContent = filtrados.length === 1 ? "1 concurso encontrado" : `${inteiro.format(filtrados.length)} concursos encontrados`;
   $("vazio").hidden = filtrados.length > 0;
-  $("vazio").textContent = registros.length ? "Nenhum concurso atende a este filtro. Tente ampliar os estados, o prazo ou os valores."
+  $("vazio").textContent = vendoSalvos() ? "Você ainda não salvou nenhum concurso. Use a estrela de um concurso para guardá-lo aqui."
+    : registros.length ? "Nenhum concurso atende a este filtro. Tente ampliar os estados, o prazo ou os valores."
     : "Ainda não há dados publicados. A primeira coleta automática preenche esta página.";
+  desenhaSalvos();
 }
 
-function aplica() {
+function aplica(quantos = POR_PAGINA) {
   const f = leFormulario();
-  visiveis = POR_PAGINA;
-  filtrados = ordena(registros.filter((r) => combina(r, f, hoje)), $("ordem").value);
+  visiveis = quantos;
+  // Os salvos aparecem todos, combinem ou não com o filtro.
+  filtrados = vendoSalvos() ? listaDeSalvos(salvos(), registros, $("ordem").value, hoje)
+    : ordena(registros.filter((r) => combina(r, f, hoje)), $("ordem").value);
   mostraEstadoDoFiltro(f);
   desenha();
 }
@@ -315,7 +392,8 @@ function ligaEventos() {
   form.addEventListener("submit", (e) => e.preventDefault());
   let espera;
   form.addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(aplica, 120); });
-  $("ordem").addEventListener("change", aplica);
+  $("ordem").addEventListener("change", () => aplica());
+  addEventListener("hashchange", trocaVista);
   $("tema").addEventListener("click", () => window.alternaTema());
   addEventListener("tema", rotulaTema);
   for (const b of document.querySelectorAll("[data-modo]")) {
@@ -343,8 +421,9 @@ function ligaEventos() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("painel").hidden) { alternaPainel(false); $("sino").focus(); }
   });
-  // Outra aba do site salvou um filtro ou leu uma notificação.
+  // Outra aba do site salvou um filtro ou um concurso, ou leu uma notificação.
   addEventListener("storage", (e) => {
+    if (e.key === CHAVE_SALVOS || e.key === null) { if (carregado && vendoSalvos()) aplica(visiveis); else desenhaSalvos(); }
     if (e.key === CHAVE_FILTRO || e.key === CHAVE_LIDAS || e.key === null) { mostraEstadoDoFiltro(leFormulario()); desenhaAvisos(); }
   });
 }
@@ -366,12 +445,15 @@ async function inicia() {
   preencheFormulario(filtroSalvo() ?? completa(null));
   mostraModo(le(CHAVE_MODO) === "grade" ? "grade" : "lista");
   rotulaTema();
+  preparaVista();
+  desenhaSalvos();
   ligaEventos();
   try {
     const resposta = await fetch("dados/concursos.json", { cache: "no-cache" });
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
     const dados = await resposta.json();
     registros = dados.concursos;
+    carregado = true;
     mostraFontes(dados);
   } catch (erro) {
     console.error(erro);
@@ -380,6 +462,8 @@ async function inicia() {
     $("vazio").textContent = "Não foi possível carregar os concursos. Recarregue a página para tentar de novo.";
     return;
   }
+  const guardados = salvos();
+  if (Object.keys(guardados).length) grava(CHAVE_SALVOS, atualizaSalvos(guardados, registros, hoje));
   aplica();
   desenhaAvisos();
 }

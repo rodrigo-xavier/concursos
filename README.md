@@ -1,7 +1,7 @@
 # Radar de Concursos
 
 Site estático, publicado no GitHub Pages, que reúne concursos públicos do Brasil e concursos com
-prêmio em dinheiro, daqui e de fora. Os filtros e as notificações ficam só no navegador de quem usa.
+prêmio em dinheiro, daqui e de fora. Os filtros, os concursos salvos e as notificações ficam só no navegador de quem usa.
 
 ## Como publicar (uma vez só)
 
@@ -26,6 +26,9 @@ dia (6h17, 12h17 e 18h17, horário de Brasília; o GitHub pode atrasar alguns mi
   as notificações.
 - **Sino:** mostra os concursos dos últimos 30 dias, ainda não encerrados, que combinam com o filtro
   salvo. Abrir o concurso ou clicar em ✓ marca como lido e tira da lista.
+- **Concursos salvos:** a estrela de cada concurso guarda o que mais interessa, e o botão de estrela no topo
+  abre só os salvos, sem aplicar o filtro. Eles acompanham as mudanças de prazo, continuam salvos quando o
+  edital de um previsto é publicado e não somem quando a base descarta o concurso.
 - **Histórico:** concursos encerrados ficam por um ano.
 - **Previstos:** concursos anunciados ou autorizados, ainda sem edital, com a manchete e a data da última
   notícia. Saem da lista depois de um ano sem notícia. Quando o edital é publicado, o concurso gera uma

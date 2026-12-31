@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { termoDeBusca, completa, combina, novidades, situacao, ordena, hojeEmBrasilia } from "../site/filtro.js";
+import { atualizaSalvos, listaDeSalvos, termoDeBusca, completa, combina, novidades, situacao, ordena, hojeEmBrasilia } from "../site/filtro.js";
 
 const HOJE = "2026-12-31";
 const base = {
@@ -105,4 +105,32 @@ test("ordenação", () => {
   const lista = [r({ id: "1", salario_max: null, fim: null }), r({ id: "2", salario_max: 9000 })];
   assert.deepEqual(ordena(lista, "salario").map((x) => x.id), ["2", "1"]);
   assert.deepEqual(ordena(lista, "prazo").map((x) => x.id), ["2", "1"]);
+});
+
+test("salvos acompanham a base", () => {
+  const dia = "2026-12-31";
+  const reg = (id, extra = {}) => ({ id, tipo: "publico", orgao: id, titulo: id, url: `https://x/${id}`, visto_em: "2026-12-01", ...extra });
+  const guarda = (...rs) => Object.fromEntries(rs.map((r) => [r.id, { registro: r, visto: "2026-12-20" }]));
+
+  const mudou = atualizaSalvos(guarda(reg("a", { fim: "2027-01-05" })), [reg("a", { fim: "2027-02-05" })], dia);
+  assert.equal(mudou.a.registro.fim, "2027-02-05", "prazo prorrogado");
+  assert.equal(mudou.a.visto, dia);
+
+  const previsto = reg("p", { url: "https://x/orgao", previsto: true, publicado_em: "2026-11-01" });
+  const antigo = reg("velho", { url: "https://x/orgao", fim: "2025-06-01" });
+  const edital = reg("novo", { url: "https://outro/1", fontes: [{ nome: "X", url: "https://x/orgao" }], fim: "2027-01-20" });
+  assert.deepEqual(Object.keys(atualizaSalvos(guarda(previsto), [antigo, edital], dia)), ["novo"], "o edital saiu");
+  assert.deepEqual(Object.keys(atualizaSalvos(guarda(previsto), [antigo], dia)), ["p"], "edição passada não é o edital do previsto");
+  assert.deepEqual(Object.keys(atualizaSalvos(guarda(antigo), [edital], dia)), ["velho"], "encerrado não vira o concurso seguinte");
+
+  const sumiu = guarda(reg("s", { fim: "2027-01-01" }));
+  assert.deepEqual(atualizaSalvos(sumiu, [], dia), sumiu, "o que saiu da base continua guardado");
+});
+
+test("lista de salvos", () => {
+  const reg = (id, fim) => ({ id, tipo: "publico", orgao: id, titulo: id, url: id, visto_em: "2026-12-01", fim });
+  const registros = [reg("encerrado", "2026-12-01"), reg("longe", "2027-03-01"), reg("perto", "2027-01-02"), reg("nao-salvo", "2027-01-01")];
+  const salvos = Object.fromEntries([...registros.slice(0, 3), reg("fora", "2027-02-01")].map((r) => [r.id, { registro: r, visto: "2026-12-20" }]));
+  const lista = listaDeSalvos(salvos, registros, "prazo", "2026-12-31");
+  assert.deepEqual(lista.map((r) => [r.id, r.fora]), [["perto", undefined], ["fora", "2026-12-20"], ["longe", undefined], ["encerrado", undefined]]);
 });

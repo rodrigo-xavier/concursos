@@ -128,3 +128,33 @@ export function novidades(registros, filtroSalvo, lidas, hoje) {
     "recentes",
   );
 }
+
+// ---------------------------------------------------------------- concursos salvos
+// Formato: { [id]: { registro, visto } }. O concurso é guardado inteiro porque a base descarta os antigos;
+// "visto" é o último dia em que ele estava nela.
+
+// Traz os dados atuais da base. Um previsto que teve o edital publicado tem outro id, mas a mesma página.
+export function atualizaSalvos(salvos, registros, hoje) {
+  const porId = new Map(registros.map((r) => [r.id, r]));
+  const daMesmaPagina = (velho) => {
+    // A página de um concurso encerrado pode ter sido reaproveitada para o seguinte, que é outro concurso.
+    if (situacao(velho, hoje) === "encerrado") return undefined;
+    const mesma = (r) => (r.url === velho.url || r.fontes?.some((f) => f.url === velho.url)) && !(r.fim < dataDeNovidade(velho));
+    return ordena(registros.filter(mesma), "recentes")[0];
+  };
+  const saida = {};
+  for (const [id, salvo] of Object.entries(salvos)) {
+    const atual = porId.get(id) ?? daMesmaPagina(salvo.registro);
+    if (atual) saida[atual.id] = { registro: atual, visto: hoje };
+    else saida[id] = salvo;
+  }
+  return saida;
+}
+
+// Encerrados no fim, qualquer que seja a ordem. "fora" marca o que já saiu da base, com a data dos dados.
+export function listaDeSalvos(salvos, registros, criterio, hoje) {
+  const ids = new Set(registros.map((r) => r.id));
+  const lista = ordena(Object.values(salvos).map(({ registro, visto }) => (ids.has(registro.id) ? registro : { ...registro, fora: visto })), criterio);
+  const encerrado = (r) => situacao(r, hoje) === "encerrado";
+  return [...lista.filter((r) => !encerrado(r)), ...lista.filter(encerrado)];
+}

@@ -24,6 +24,10 @@
       <svg class="lua" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
       <svg class="sol" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
     </button>
+    <a id="ver-salvos" class="redondo" href="#salvos" aria-label="Concursos salvos">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>
+      <span id="contador-salvos" class="contador calmo" hidden></span>
+    </a>
     <div class="avisos">
       <button id="sino" class="redondo sino" type="button" aria-expanded="false" aria-controls="painel" aria-label="Notificações">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
@@ -109,6 +113,7 @@
   </form>
 
   <main>
+    <a id="voltar" class="voltar" href="#" hidden>← Todos os concursos</a>
     <div class="barra">
       <p id="total" role="status"></p>
       <div class="modos" role="group" aria-label="Visualização">
@@ -132,9 +137,11 @@
 
 <footer class="rodape">
   <p>Dados reunidos automaticamente de fontes públicas e sujeitos a erro. Confira sempre o edital oficial antes de se inscrever.</p>
-  <p>Seus filtros e notificações lidas ficam somente neste navegador.</p>
+  <p>Seus filtros, concursos salvos e notificações lidas ficam somente neste navegador.</p>
   <ul id="fontes"></ul>
 </footer>
+<p id="recado" class="recado" role="alert" hidden></p>
+<template id="molde-estrela"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></template>
 <noscript><p class="vazio">Este site precisa de JavaScript para funcionar.</p></noscript>
 </body>
 </html>
