@@ -255,3 +255,70 @@ def premio_ingles(texto: str) -> tuple[float, str] | tuple[None, None]:
         if valor > (maior[0] or 0):
             maior = (valor, codigo.upper() or _SIMBOLOS[simbolo.upper()])
     return maior
+
+
+# ----------------------------------------------------------------- idade
+
+_POR_EXTENSO = {"quatorze": 14, "catorze": 14, "dezesseis": 16, "dezessete": 17, "dezoito": 18, "dezenove": 19,
+                "vinte e um": 21, "trinta": 30, "trinta e cinco": 35}
+# Trechos em que a idade é de outra pessoa ou serve a outra finalidade.
+_IDADE_ALHEIA = re.compile(
+    r"empate|preferenc|\bidos[oa]|lactant|\bfilh|dependente|acompanh|isen[cq]|exclu|responsavel|nascid|crianca|"
+    r"quando maior|se maior|obrigacoes militares|criterio|aposentad|reservista|\bjurad|experiencia de|ha quase")
+_N = r"(\d{2})(?: anos)?"
+_FAIXA_IDADE = [re.compile(p) for p in (
+    rf"(?:idade|faixa etaria)[^.;]{{0,25}}?\b(?:entre|de)\s+{_N}(?: completos)?\s+(?:e|a|ate)\s+(\d{{2}}) anos",
+    rf"idade minima[^.;\d]{{0,25}}{_N}[^.;\d]{{0,90}}?maxima[^.;\d]{{0,15}}(\d{{2}}) anos",
+)]
+_FAIXA_ABERTA = re.compile(rf"idade[^.;\d]{{0,20}}superior a {_N}[^.;\d]{{0,20}}(?:inferior a|menor que|menor de) (\d{{2}}) anos")
+_IDADE_MINIMA = re.compile(
+    r"idade minima[^.;\d]{0,40}(\d{2}) anos|idade (?:igual ou )?superior a (\d{2}) anos|idade a partir d[eo]s? (\d{2}) anos|"
+    r"(?:ter|possuir|contar|com|completado)(?: com)?(?:,? (?:pelo menos|no minimo|ao menos),?| idade de|,? na data d[ae] \w+,?)? "
+    r"(\d{2}) anos (?:completos|de idade)|"
+    r"(?:pelo menos|no minimo|minimo de) (\d{2}) anos (?:completos|de idade)|ser maior de (\d{2}) anos")
+_IDADE_MAXIMA = re.compile(
+    r"idade maxima[^.;\d]{0,25}(\d{2}) anos|idade (?:de )?ate (\d{2}) anos|limite (?:maximo )?(?:de idade )?(?:e )?de (\d{2}) anos de idade")
+_IDADE_ABAIXO = re.compile(r"idade inferior a (\d{2}) anos|nao ter completado (\d{2}) anos")
+
+
+def _normaliza_idades(texto: str) -> str:
+    t = sem_acento(limpa(texto)).lower()
+    t = re.sub(r"\b(\d{2}) ?\([a-z ]{4,25}\)", r"\1", t)  # 18 (dezoito) anos
+    t = re.sub(r"\b[a-z]{4,}(?: e [a-z]+)? \((\d{2})\)", r"\1", t)  # dezoito (18) anos
+    for palavra in sorted(_POR_EXTENSO, key=len, reverse=True):
+        t = t.replace(f"{palavra} anos", f"{_POR_EXTENSO[palavra]} anos")
+    return t
+
+
+def idades(texto: str) -> tuple[int | None, int | None]:
+    """(mínima, máxima) exigidas do candidato. Com regras por cargo, devolve o intervalo mais amplo."""
+    t = _normaliza_idades(texto)
+    minimas, maximas = [], []
+
+    def propria(m: re.Match) -> bool:
+        return not _IDADE_ALHEIA.search(t[max(0, m.start() - 70): m.end() + 45])
+
+    def numeros(padrao: re.Pattern):
+        for m in padrao.finditer(t):
+            if propria(m):
+                yield [int(g) for g in m.groups() if g]
+
+    for padrao in _FAIXA_IDADE:
+        for de, ate in numeros(padrao):
+            minimas.append(de)
+            maximas.append(ate)
+    for de, ate in numeros(_FAIXA_ABERTA):
+        minimas.append(de)
+        maximas.append(ate - 1)
+    minimas += [n for ns in numeros(_IDADE_MINIMA) for n in ns]
+    maximas += [n for ns in numeros(_IDADE_MAXIMA) for n in ns]
+    maximas += [n - 1 for ns in numeros(_IDADE_ABAIXO) for n in ns]
+
+    # Fora dessas faixas o número é de outra coisa: 60 anos é o Estatuto do Idoso (desempate)
+    # e 75, a aposentadoria compulsória, que vale para qualquer cargo.
+    minimas = [n for n in minimas if 14 <= n <= 25]
+    maximas = [n for n in maximas if 18 <= n < 70 and n != 59]
+    minima, maxima = min(minimas, default=None), max(maximas, default=None)
+    if minima and maxima and minima >= maxima:
+        return None, None
+    return minima, maxima

@@ -6,6 +6,7 @@ import {
 const POR_PAGINA = 40;
 const CHAVE_FILTRO = "radar-concursos.filtro";
 const CHAVE_LIDAS = "radar-concursos.lidas";
+const CHAVE_MODO = "radar-concursos.modo";
 
 const $ = (id) => document.getElementById(id);
 const form = $("filtros");
@@ -122,8 +123,16 @@ function blocoPrazo(r) {
   return el("div", { class: `prazo ${tom}` }, el("strong", {}, destaque), el("span", {}, legenda));
 }
 
-function dado(rotulo, valor) {
-  return el("div", { class: valor == null ? "ausente" : null }, el("dt", {}, rotulo), el("dd", {}, valor ?? "não informado"));
+function idade(r) {
+  const { idade_min: min, idade_max: max } = r;
+  if (min == null && max == null) return null;
+  const limites = min == null ? `até ${max} anos` : max == null ? `a partir de ${min} anos` : `${min} a ${max} anos`;
+  return r.idade_parcial?.length ? `${limites}, conforme o cargo` : limites;
+}
+
+// Na grade do celular só cabem os dados essenciais: o CSS esconde os "extra" e os não informados.
+function dado(rotulo, valor, extra = false) {
+  return el("div", { class: [valor == null && "ausente", extra && "extra"].filter(Boolean).join(" ") || null }, el("dt", {}, rotulo), el("dd", {}, valor ?? "não informado"));
 }
 
 function cartao(r) {
@@ -137,16 +146,17 @@ function cartao(r) {
     dados.append(
       dado("Vagas", vagas),
       dado("Salário", faixa(r.salario_min, r.salario_max)),
-      dado("Escolaridade", r.escolaridade?.length ? r.escolaridade.map((n) => NIVEIS[n] ?? n).join(", ") : null),
+      dado("Escolaridade", r.escolaridade?.length ? r.escolaridade.map((n) => NIVEIS[n] ?? n).join(", ") : null, true),
+      dado("Idade", idade(r)),
     );
   } else {
     dados.append(dado(r.tipo === "premio_br" ? "Prêmio total estimado" : "Prêmio de até", r.premio != null ? dinheiro(r.premio, r.moeda ?? "BRL") : null));
   }
-  dados.append(dado("Inscrição", taxa), dado("Início", dataBR(r.inicio)), dado("Fim", dataBR(r.fim)));
+  dados.append(dado("Inscrição", taxa), dado("Início", dataBR(r.inicio), true), dado("Fim", dataBR(r.fim), true));
 
   const links = el("p", { class: "links" });
   links.append(link(r.url, `Ver concurso em ${dominio(r.url)}`, "principal") ?? "");
-  if (r.edital && r.edital !== r.url) links.append(link(r.edital, `Site da inscrição: ${dominio(r.edital)}`) ?? "");
+  if (r.edital && r.edital !== r.url) links.append(link(r.edital, /\.pdf$/i.test(r.edital) ? "Edital (PDF)" : `Site da inscrição: ${dominio(r.edital)}`) ?? "");
   for (const f of r.fontes ?? []) if (f.url !== r.url) links.append(link(f.url, `Também em ${f.nome}`) ?? "");
 
   const cargos = r.cargos?.length ? r.cargos.join(", ") : null;
@@ -228,11 +238,26 @@ function alternaPainel(abrir) {
 
 // ----------------------------------------------------------------------- início
 
+function mostraModo(modo) {
+  $("resultados").classList.toggle("grade", modo === "grade");
+  for (const b of document.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === modo));
+}
+
+function rotulaTema() {
+  $("tema").setAttribute("aria-label", document.documentElement.dataset.tema === "escuro" ? "Usar tema claro" : "Usar tema escuro");
+  $("tema").title = $("tema").getAttribute("aria-label");
+}
+
 function ligaEventos() {
   form.addEventListener("submit", (e) => e.preventDefault());
   let espera;
   form.addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(aplica, 120); });
   $("ordem").addEventListener("change", aplica);
+  $("tema").addEventListener("click", () => window.alternaTema());
+  addEventListener("tema", rotulaTema);
+  for (const b of document.querySelectorAll("[data-modo]")) {
+    b.addEventListener("click", () => { mostraModo(b.dataset.modo); grava(CHAVE_MODO, b.dataset.modo); });
+  }
   $("mais").addEventListener("click", () => { visiveis += POR_PAGINA; desenha(); });
   $("salvar").addEventListener("click", () => {
     const f = leFormulario();
@@ -276,6 +301,8 @@ async function inicia() {
   montaFichas("ufs", "ufs", UFS, (v, t) => (v === "BR" ? t : v));
   montaFichas("niveis", "niveis", NIVEIS, (_, t) => t);
   preencheFormulario(filtroSalvo() ?? completa(null));
+  mostraModo(le(CHAVE_MODO) === "grade" ? "grade" : "lista");
+  rotulaTema();
   ligaEventos();
   try {
     const resposta = await fetch("dados/concursos.json", { cache: "no-cache" });

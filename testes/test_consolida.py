@@ -84,6 +84,13 @@ class Consolida(unittest.TestCase):
         self.assertNotIn("cargos", gravado)
         self.assertNotIn("cadastro_reserva", gravado)
 
+    def test_limite_de_idade_de_alguns_cargos(self):
+        def parcial(**kw):
+            return consolida([], [item(idade_min=21, idade_max=35, **kw)], HOJE)[0]["idade_parcial"]
+        self.assertEqual(parcial(cargos=["Motorista", "Professor"]), ["min", "max"])
+        self.assertEqual(parcial(cargos=["Motorista"]), [])
+        self.assertEqual(parcial(cargos=["Soldado", "Oficial"], titulo="Concurso PM SP", orgao="PM SP - Polícia Militar"), ["min"])
+
     def test_outro_estado_nao_une(self):
         self.assertEqual(len(consolida([], [item(), item(fonte="B", ufs=["MG"], url="https://b.example/y")], HOJE)), 2)
 

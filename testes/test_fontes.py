@@ -5,6 +5,7 @@ from datetime import date
 
 from bs4 import BeautifulSoup
 
+from coletor import edital
 from coletor.contexto import Contexto
 from coletor.fontes import devpost, jc, pci, pncp, reedsy
 
@@ -115,6 +116,50 @@ class Internacionais(unittest.TestCase):
                 "<p><b>Top Prize:</b></p><p>£1,500</p><p><b>Entry fee:</b> $0</p><p><b>Deadline:</b> May 15, 2027</p></div>")
         r = reedsy.converte(BeautifulSoup(html, "html.parser").div)
         self.assertEqual((r["premio"], r["moeda"], r["fim"], r["taxa_max"], r["orgao"]), (1500.0, "GBP", date(2027, 5, 15), 0.0, "Revista"))
+
+
+class Edital(unittest.TestCase):
+    def test_escolhe_so_a_abertura_do_ano(self):
+        base = "/media/uploads/anexos/"
+        nomes = ["concurso-x-edital-1-2022.pdf", "concurso-x-edital-1-2026.pdf", "concurso-x-retificacao-edital-1-2026.pdf",
+                 "concurso-x-edital-1-2026-reabertura.pdf", "enap.pdf"]
+        enderecos = [base + n for n in nomes]
+        self.assertEqual(edital.escolhe(enderecos, date(2026, 12, 20)), base + nomes[1])
+        self.assertEqual(edital.escolhe(enderecos, date(2027, 1, 10)), base + nomes[1])
+        self.assertIsNone(edital.escolhe(enderecos, date(2027, 6, 1)))
+        self.assertIsNone(edital.escolhe(enderecos + [base + "concurso-x-edital-2-2026.pdf"], date(2026, 12, 20)))
+
+
+class RedeFalsa:
+    def __init__(self, paginas):
+        self.paginas, self.pedidos = paginas, []
+
+    def html(self, url):
+        self.pedidos.append(url)
+        return self.paginas[url]
+
+
+class Releitura(unittest.TestCase):
+    def test_pci_le_a_noticia_uma_vez_por_versao(self):
+        urls = [f"https://pci.example/n{i}" for i in range(60)]
+        noticia = '<div itemprop="articleBody"><p>Exige-se idade entre 18 e 35 anos.</p></div>'
+        rede = RedeFalsa({pci.SITE: "".join(bloco_pci("25/01/2027", url=u) for u in urls)} | dict.fromkeys(urls, noticia))
+        memoria = dict.fromkeys(urls, pci.VERSAO) | {urls[0]: "ok"}
+        ctx = Contexto(HOJE, memoria, rede=rede)
+        itens = {i["url"]: i for i in pci.coletar(ctx)}
+        self.assertEqual(rede.pedidos, [pci.SITE, urls[0]])
+        self.assertEqual((itens[urls[0]]["idade_min"], itens[urls[0]]["idade_max"]), (18, 35))
+        self.assertEqual(itens[urls[1]]["cargos"], [], "o resumo não pode substituir os cargos já lidos")
+        self.assertEqual(set(ctx.memoria_nova().values()), {pci.VERSAO})
+
+    def test_jc_deixa_a_releitura_por_ultimo(self):
+        nomes = ["relida", "em-dia", "alterada", "nova"]
+        mapa = "".join(f"<url><loc>https://jc.example/{n}</loc> <lastmod>2026-12-30</lastmod></url>" for n in nomes)
+        rede = RedeFalsa({jc.SITEMAP: mapa} | {f"https://jc.example/{n}": "<h1>x</h1>" for n in nomes})
+        memoria = {"https://jc.example/relida": "2026-12-30", "https://jc.example/em-dia": f"2026-12-30 {jc.VERSAO}",
+                   "https://jc.example/alterada": f"2026-12-01 {jc.VERSAO}"}
+        jc.coletar(Contexto(HOJE, memoria, maximo_por_fonte=2, rede=rede))
+        self.assertEqual([u.rsplit("/", 1)[-1] for u in rede.pedidos[1:]], ["alterada", "nova"])
 
 
 class ContextoTeste(unittest.TestCase):

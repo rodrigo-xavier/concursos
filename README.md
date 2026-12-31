@@ -17,7 +17,11 @@ dia (6h17, 12h17 e 18h17, horário de Brasília; o GitHub pode atrasar alguns mi
 ## O que o site faz
 
 - **Filtros:** tipo, situação das inscrições, estado, escolaridade, órgão, cargo, salário mínimo, taxa
-  máxima, número de vagas, início e fim das inscrições.
+  máxima, número de vagas, idade, início e fim das inscrições.
+- **Idade mínima e máxima:** aparecem quando a notícia ou o edital informa. Quando o limite parece valer só
+  para alguns cargos, o cartão avisa e o filtro não esconde o concurso.
+- **Lista ou grade:** dois modos de ver os resultados. A escolha fica guardada no navegador.
+- **Tema claro ou escuro:** segue o do sistema até você escolher um no botão ao lado do sino.
 - **Salvar filtro:** guarda o filtro no navegador. Ele volta aplicado na próxima visita e é o que define
   as notificações.
 - **Sino:** mostra os concursos dos últimos 30 dias, ainda não encerrados, que combinam com o filtro
@@ -37,7 +41,8 @@ dia (6h17, 12h17 e 18h17, horário de Brasília; o GitHub pode atrasar alguns mi
 | [Reedsy](https://reedsy.com/resources/writing-contests/) | Concursos literários em inglês |
 
 O coletor respeita o `robots.txt` de cada site, faz no máximo uma requisição por segundo em cada um e
-não baixa de novo o que já leu. Quando a fonte não informa um campo (a taxa, por exemplo), o site mostra
+não baixa de novo o que já leu. A idade também é procurada no edital em PDF, quando o concurso está aberto
+e a página do JC Concursos aponta um único edital de abertura. Quando a fonte não informa um campo (a taxa, por exemplo), o site mostra
 "não informado". O mesmo concurso encontrado em mais de uma fonte aparece uma vez só.
 
 Os dados são extraídos automaticamente e podem conter erros: confira sempre o edital oficial.

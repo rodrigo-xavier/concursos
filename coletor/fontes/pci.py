@@ -12,6 +12,7 @@ from .. import extrai
 
 NOME = "PCI Concursos"
 SITE = "https://www.pciconcursos.com.br/concursos/"
+VERSAO = "v2"  # mude quando a notícia passar a trazer algo novo: as já lidas são relidas
 
 _GENERICO = re.compile(r"^v[aá]rios cargos|^diversos|^cargos? divers", re.I)
 _NAO_CARGO = re.compile(
@@ -95,6 +96,7 @@ def detalhe(html: str, item: dict, hoje: date) -> dict:
     if novo["inicio"] is None:
         novo["inicio"], novo["fim"] = extrai.periodo_inscricao(texto, referencia, novo["fim"])
     novo["taxa_min"], novo["taxa_max"] = extrai.taxa_inscricao(texto)
+    novo["idade_min"], novo["idade_max"] = extrai.idades(texto)
     novo["cadastro_reserva"] = novo["cadastro_reserva"] or extrai.cadastro_reserva(texto)
     novo["cargos"] = _cargos(corpo)[:60] or novo["cargos"]
     if novo["salario_max"]:
@@ -114,10 +116,13 @@ def coletar(ctx) -> list[dict]:
     saida = []
     for item in itens:
         # A notícia só é lida uma vez; prorrogações são publicadas em outro endereço.
-        if not ctx.visto(item["url"]):
+        if ctx.visto(item["url"]) != VERSAO:
             completo = ctx.tenta(lambda: detalhe(ctx.rede.html(item["url"]), item, ctx.hoje), item["url"])
             if completo:
-                ctx.marca(item["url"], "ok")
+                ctx.marca(item["url"], VERSAO)
                 item = completo
+        else:
+            # O resumo da listagem não pode trocar a lista de cargos tirada da notícia.
+            item["cargos"] = []
         saida.append(item)
     return saida

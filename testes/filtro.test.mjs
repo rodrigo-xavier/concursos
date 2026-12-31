@@ -56,6 +56,15 @@ test("dado ausente segue a opção do usuário", () => {
   assert.ok(!passa({ taxa_min: null, taxa_max: 90 }, { taxaMax: "80" }));
 });
 
+test("idade do candidato", () => {
+  const limites = { idade_min: 18, idade_max: 35 };
+  assert.ok(passa(limites, { idade: "18" }) && passa(limites, { idade: "35" }) && passa(limites, {}));
+  assert.ok(!passa(limites, { idade: "17" }) && !passa(limites, { idade: "36" }));
+  assert.ok(passa({ ...limites, idade_parcial: ["max"] }, { idade: "50" }));
+  assert.ok(passa({ idade_min: 21, idade_parcial: ["min"] }, { idade: "19" }));
+  assert.ok(passa({}, { idade: "50", semDado: false }), "limite não informado não elimina");
+});
+
 test("critérios de concurso público não eliminam prêmios", () => {
   const premio = { tipo: "internacional", ufs: [], cargos: [], escolaridade: [], vagas: null, salario_max: null };
   assert.ok(passa(premio, { tipos: ["internacional"], ufs: ["SP"], salarioMin: "9000", semDado: false }));

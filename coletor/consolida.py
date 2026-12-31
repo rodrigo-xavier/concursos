@@ -15,10 +15,11 @@ TIPOS = ("publico", "premio_br", "internacional")
 CAMPOS = (
     "id", "tipo", "titulo", "orgao", "ufs", "municipio", "cargos", "escolaridade",
     "vagas", "cadastro_reserva", "salario_min", "salario_max", "taxa_min", "taxa_max",
+    "idade_min", "idade_max", "idade_parcial",
     "premio", "moeda", "inicio", "fim", "url", "edital", "suspenso", "fontes",
     "publicado_em", "visto_em", "listado_ate",
 )
-_CONTROLE = {"id", "fontes", "visto_em", "listado_ate", "publicado_em", "url", "suspenso"}
+_CONTROLE = {"id", "fontes", "visto_em", "listado_ate", "publicado_em", "url", "suspenso", "idade_parcial"}
 
 
 def identidade(r: dict, url: str) -> str:
@@ -50,6 +51,28 @@ def _vazio(valor) -> bool:
 def compacta(r: dict) -> dict:
     """Só os campos preenchidos. Taxa 0 é informação (inscrição gratuita), não vazio."""
     return {c: r[c] for c in CAMPOS if not _vazio(r.get(c))}
+
+
+_CARREIRA_COM_LIMITE = re.compile(
+    r"\b(?:pm|pmerj|cbm\w*|bm|gcm|cfo|eags|efomm|esa)\b|policia|bombeiro|guarda|marinha|aeronautica|exercito|militar|"
+    r"soldado|sargento|oficia(?:l|is) tempor|aprendiz|naval|estagi")
+
+
+def idade_parcial(r: dict) -> list[str]:
+    """Quais limites de idade valem só para parte dos cargos.
+
+    Um concurso com dezenas de cargos que cita "mínimo de 21 anos" fala do motorista, e "máximo de 35",
+    do guarda municipal. Sem essa marca, o filtro por idade esconderia os outros cargos.
+    """
+    if len(r.get("cargos") or []) == 1:
+        return []
+    nomes = chave(" ".join([r["titulo"], r["orgao"]]))
+    parcial = []
+    if (r.get("idade_min") or 0) > 18:
+        parcial.append("min")
+    if r.get("idade_max") and not _CARREIRA_COM_LIMITE.search(nomes):
+        parcial.append("max")
+    return parcial
 
 
 def _iso(r: dict, campo: str) -> date | None:
@@ -186,5 +209,7 @@ def consolida(antigos: list[dict], coletados: list[dict], hoje: date) -> list[di
             base.indexa(r)
 
     mantidos = [r for r in base.registros.values() if dentro_da_janela(r, hoje)]
+    for r in mantidos:
+        r["idade_parcial"] = idade_parcial(r)
     mantidos.sort(key=lambda r: (r.get("publicado_em") or r["visto_em"], r["id"]), reverse=True)
     return mantidos

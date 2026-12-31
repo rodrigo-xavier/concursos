@@ -11,7 +11,7 @@ export const NIVEIS = { fundamental: "Fundamental", medio: "Médio", tecnico: "T
 
 export const FILTRO_PADRAO = Object.freeze({
   tipos: ["publico"], situacoes: ["aberto", "futuro"], ufs: [], niveis: [],
-  orgao: "", cargo: "", salarioMin: "", taxaMax: "", vagasMin: "",
+  orgao: "", cargo: "", salarioMin: "", taxaMax: "", vagasMin: "", idade: "",
   inicioDe: "", inicioAte: "", fimDe: "", fimAte: "", semDado: true,
 });
 
@@ -57,6 +57,14 @@ const contemPalavras = (texto, busca) => {
 };
 const numero = (v) => (v === "" || v == null ? null : Number(v));
 
+// Limite não informado quase sempre quer dizer que não há regra especial, então não elimina o concurso
+// (nem com "semDado" desligado). Limite de só alguns cargos também não: os outros continuam valendo.
+function aceitaIdade(r, idade) {
+  if (idade === null) return true;
+  const parcial = r.idade_parcial ?? [];
+  return !(r.idade_min > idade && !parcial.includes("min")) && !(r.idade_max < idade && !parcial.includes("max"));
+}
+
 export function combina(r, f, hoje) {
   if (f.tipos.length && !f.tipos.includes(r.tipo)) return false;
   if (f.situacoes.length && !f.situacoes.includes(situacao(r, hoje))) return false;
@@ -78,6 +86,7 @@ export function combina(r, f, hoje) {
     const vagas = numero(f.vagasMin), salario = numero(f.salarioMin);
     if (!aplica(r.vagas, vagas, (v) => v >= vagas)) return false;
     if (!aplica(r.salario_max, salario, (v) => v >= salario)) return false;
+    if (!aceitaIdade(r, numero(f.idade))) return false;
   } else if (f.cargo.trim() && !contemPalavras([r.titulo, ...(r.cargos ?? [])].join(" "), f.cargo)) {
     return false;
   }

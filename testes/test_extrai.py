@@ -75,6 +75,39 @@ class Taxa(unittest.TestCase):
         self.assertEqual(extrai.taxa_inscricao("Salário de R$ 500,00."), (None, None))
 
 
+class Idade(unittest.TestCase):
+    def test_formas_usadas_nos_editais(self):
+        for texto, esperado in {
+            "Exige-se idade entre 18 e 35 anos e CNH AB.": (18, 35),
+            "ter idade mínima de 18 (dezoito) anos completos, na data da posse;": (18, None),
+            "idade mínima de 18 anos no ato da matrícula do CFO e máxima de 32 anos até 31 de dezembro": (18, 32),
+            "idade mínima de 18 e máxima de 35 anos incompletos": (18, 35),
+            "Candidatos com idade superior a 18 anos e menor que 41 anos": (18, 40),
+            "CNH AB e idade máxima de 50 anos": (None, 50),
+            "É necessário ter pelo menos 16 anos completos na inscrição": (16, None),
+            "possuir dezoito anos completos": (18, None),
+            "b) ter, no mínimo, 18 anos de idade; c) não possuir idade igual ou superior a 75 anos;": (18, None),
+            "2.1.2 Ter na data da contratação 18 anos completos.": (18, None),
+            "estejam dentro da faixa etária de 14 a 18 anos": (14, 18),
+            "Soldados: idade entre 18 e 30 anos. Oficiais: idade entre 21 e 35 anos.": (18, 35),
+        }.items():
+            with self.subTest(texto):
+                self.assertEqual(extrai.idades(texto), esperado)
+
+    def test_idade_que_nao_e_requisito(self):
+        for texto in (
+            "Em caso de empate: a) tiver idade igual ou superior a 60 anos; b) maior idade entre os com idade inferior a 60 anos.",
+            "A lactante deverá levar acompanhante com idade mínima de 18 anos.",
+            "certidão de nascimento dos filhos menores de 14 anos",
+            "certificado de reservista para candidatos com idade até 45 anos",
+            "não ter completado 75 anos de idade",
+            "Jornalista, atua na área de concursos públicos há quase 30 anos",
+            "A Retificação exclui a idade máxima de 55 anos para Professor",
+        ):
+            with self.subTest(texto):
+                self.assertEqual(extrai.idades(texto), (None, None))
+
+
 class Outros(unittest.TestCase):
     def test_vagas(self):
         self.assertEqual(extrai.vagas("1.200 vagas + CR até R$ 5.000,00"), 1200)

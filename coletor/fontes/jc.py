@@ -10,11 +10,13 @@ from datetime import date
 
 from bs4 import BeautifulSoup
 
-from .. import extrai
+from .. import edital, extrai
 
 NOME = "JC Concursos"
 SITE = "https://jcconcursos.com.br/concursos/inscricoes-abertas"
-SITEMAP = "https://jcconcursos.com.br/sitemap-concursos.xml"
+RAIZ = "https://jcconcursos.com.br"
+SITEMAP = RAIZ + "/sitemap-concursos.xml"
+VERSAO = "v2"  # mude quando a ficha passar a trazer algo novo: as páginas já lidas são relidas
 
 _SEM_EDITAL = re.compile(r"previst|autorizad|solicitad|banca|estudo", re.I)
 _VAZIO = re.compile(r"^n[aã]o (?:definid|informad)|^v[aá]rios cargos|^$", re.I)
@@ -69,6 +71,8 @@ def ficha(html: str, url: str, hoje: date) -> dict | None:
     cidades = lista("cidades")
     vagas = re.match(r"[\d.]+", c.get("n vagas") or c.get("no vagas") or "")
     taxa_min, taxa_max = _faixa(c.get("taxa de inscricao", ""))
+    idade_min, idade_max = extrai.idades("\n".join(p.get_text(" ") for p in pagina.select("p, li")))
+    abertura = edital.escolhe([a["href"] for a in pagina.select('a[href^="/media/uploads/anexos/"]')], inicio)
     salario_min, salario_max = _faixa(c.get("faixa de salario", ""), piso=100)
     return {
         "tipo": "publico", "titulo": titulo, "orgao": orgao,
@@ -77,11 +81,23 @@ def ficha(html: str, url: str, hoje: date) -> dict | None:
         "cargos": lista("cargos"), "escolaridade": extrai.escolaridades(c.get("escolaridade", "")),
         "vagas": int(vagas[0].replace(".", "")) if vagas else None,
         "salario_min": salario_min, "salario_max": salario_max, "taxa_min": taxa_min, "taxa_max": taxa_max,
-        "inicio": inicio, "fim": fim, "url": url,
+        "idade_min": idade_min, "idade_max": idade_max,
+        "inicio": inicio, "fim": fim, "url": url, "edital": RAIZ + abertura if abertura else None,
         # A página nasce quando o concurso ainda é previsto; a abertura é a data que importa.
         "publicado_em": inicio if inicio <= hoje else None,
         "suspenso": situacao if re.match(r"suspens|cancelad|anulad", situacao, re.I) else None,
     }
+
+
+def completa_idade(ctx, item: dict) -> None:
+    """O que a ficha não diz sobre idade costuma estar no edital. Só compensa para quem ainda pode se inscrever."""
+    if item["fim"] < ctx.hoje or not item["edital"] or (item["idade_min"] and item["idade_max"]):
+        return
+    texto = ctx.tenta(lambda: edital.texto(ctx.rede, item["edital"]), item["edital"])
+    if texto:
+        minima, maxima = extrai.idades(texto)
+        item["idade_min"] = item["idade_min"] or minima
+        item["idade_max"] = item["idade_max"] or maxima
 
 
 def coletar(ctx) -> list[dict]:
@@ -90,14 +106,17 @@ def coletar(ctx) -> list[dict]:
     if not entradas:
         raise RuntimeError("sitemap vazio; o formato pode ter mudado")
     # A primeira página do sitemap traz os mais recentes; quem não mudou no último ano não interessa.
-    pendentes = [(u, m) for u, m in entradas if m >= limite and ctx.visto(u) != m]
+    pendentes = [(u, m) for u, m in entradas if m >= limite and ctx.visto(u) != f"{m} {VERSAO}"]
+    # Páginas novas ou alteradas passam na frente das que só precisam ser relidas por mudança no coletor.
+    pendentes.sort(key=lambda p: (ctx.visto(p[0]) or "").split(" ")[0] == p[1])
     saida = []
     for url, modificado in pendentes[: ctx.maximo_por_fonte]:
         item = ctx.tenta(lambda: (ficha(ctx.rede.html(url), url, ctx.hoje),), url)
         if item is None:
             continue
-        ctx.marca(url, modificado)
+        ctx.marca(url, f"{modificado} {VERSAO}")
         if item[0] and item[0]["fim"] >= ctx.limite_historico:
+            completa_idade(ctx, item[0])
             saida.append(item[0])
     if len(pendentes) > ctx.maximo_por_fonte:
         print(f"{NOME}: {len(pendentes) - ctx.maximo_por_fonte} fichas ficaram para as próximas execuções")
