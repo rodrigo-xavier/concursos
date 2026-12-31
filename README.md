@@ -8,6 +8,9 @@ prêmio em dinheiro, daqui e de fora. Os filtros e as notificações ficam só n
 1. No GitHub, abra **Settings → Pages** e, em **Source**, escolha **GitHub Actions**.
 2. Abra **Actions → Atualizar e publicar → Run workflow**.
 
+Com **Deploy from a branch** o site também funciona, mas o endereço ganha `/site/` no final e cada
+atualização é publicada duas vezes.
+
 O endereço do site aparece no fim da execução. Depois disso a base se atualiza sozinha três vezes por
 dia (6h17, 12h17 e 18h17, horário de Brasília; o GitHub pode atrasar alguns minutos).
 
